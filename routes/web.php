@@ -19,6 +19,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
     
     Route::resource('products', ProductController::class)
+        ->except('show')
         ->middlewareFor(['create', 'store', 'edit', 'update'], RoleMiddleware::using('admin|manager'))
         ->middlewareFor('destroy', RoleMiddleware::using('admin'));
 });
