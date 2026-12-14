@@ -21,6 +21,7 @@ A simple inventory management system built with Laravel for small businesses.
 git clone https://github.com/syahmiabdulhalim/Inventory-system
 cd Inventory-system
 composer install
+npm install && npm run build
 cp .env.example .env
 php artisan key:generate
 php artisan migrate --seed # local only: creates admin test@example.com / password
