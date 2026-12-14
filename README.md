@@ -26,5 +26,6 @@ npm install && npm run build
 cp .env.example .env
 php artisan key:generate
 php artisan migrate --seed # local only: creates admin test@example.com / password
+php artisan db:seed --class=DemoSeeder # optional: sample shop, local only
 php artisan serve
 ```

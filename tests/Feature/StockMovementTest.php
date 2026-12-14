@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Product;
 use App\Models\User;
+use Database\Seeders\DemoSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -98,5 +99,16 @@ class StockMovementTest extends TestCase
         $this->delete(route('products.destroy', $product));
         $this->get(route('dashboard'))->assertSee('Nothing to reorder.')->assertSee('Pen')->assertSee('(deleted)')
             ->assertDontSee(route('products.show', $product));
+    }
+
+    public function test_sample_shop_adds_up_and_is_only_added_once(): void
+    {
+        $this->seed(DemoSeeder::class);
+        $this->seed(DemoSeeder::class);
+
+        $this->assertSame(12, Product::count());
+        foreach (Product::all() as $product) {
+            $this->assertSame($product->quantity, (int) $product->movements()->sum('change'), $product->name);
+        }
     }
 }
