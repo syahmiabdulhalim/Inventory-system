@@ -2,7 +2,9 @@
 <x-product-field name="description" label="Description (optional)" type="textarea" :value="$product->description ?? null" />
 <x-product-field name="sku" label="SKU" :value="$product->sku ?? null" hint="Each product needs its own code." required maxlength="255" />
 <div class="grid gap-6 sm:grid-cols-2">
-    <x-product-field name="quantity" label="Quantity in stock" type="number" :value="$product->quantity ?? null" required min="0" />
+    @empty($product)
+        <x-product-field name="quantity" label="Opening stock" type="number" hint="How many you have now." required min="0" />
+    @endempty
     <x-product-field name="low_stock_threshold" label="Reorder point" type="number" :value="$product->low_stock_threshold ?? null" hint="Stock at or below this number is marked for reorder." required min="0" />
 </div>
 <x-product-field name="price" label="Price (RM)" type="number" :value="$product->price ?? null" required min="0" step="0.01" />

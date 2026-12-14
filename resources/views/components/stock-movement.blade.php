@@ -1,0 +1,18 @@
+@props(['movement'])
+
+<li class="flex justify-between gap-6 border-b border-rule py-3 last:border-b-0">
+    <div class="min-w-0">
+        <p class="font-semibold">{{ $movement->label() }}</p>
+        <p class="break-words text-sm text-steel">
+            @if ($movement->reason !== 'existing'){{ $movement->user->name ?? 'Deleted user' }},@endif
+            <time datetime="{{ $movement->created_at->toIso8601String() }}">{{ $movement->created_at->diffForHumans() }}</time>
+        </p>
+        @if ($movement->note)
+            <p class="mt-1 break-words text-sm">{{ $movement->note }}</p>
+        @endif
+    </div>
+    <div class="shrink-0 text-right tabular-nums">
+        <p class="font-bold">{{ $movement->change === 0 ? 'No change' : ($movement->change > 0 ? '+' : '−').number_format(abs($movement->change)) }}</p>
+        <p class="text-sm text-steel">{{ number_format($movement->quantity_after) }} in stock</p>
+    </div>
+</li>

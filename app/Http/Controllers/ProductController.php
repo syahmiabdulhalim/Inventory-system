@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Product;
+use Illuminate\Support\Facades\DB;
 
 class ProductController extends Controller
 {
@@ -36,11 +37,21 @@ class ProductController extends Controller
             'quantity' => 'required|integer|min:0',
             'low_stock_threshold' => 'required|integer|min:0',
             'price' => 'required|numeric|min:0',
-        ], [], ['low_stock_threshold' => 'reorder point']);
-        
-        
-        Product::create($validated);
+        ], [], ['low_stock_threshold' => 'reorder point', 'quantity' => 'opening stock']);
+
+        DB::transaction(fn () => Product::create(['quantity' => 0] + $validated)
+            ->recordMovement('opening', (int) $validated['quantity'], $request->user()));
+
         return redirect()->route('products.index');
+    }
+
+    /**
+     * Display the product, its stock and its history.
+     */
+    public function show(Product $product)
+    {
+        $movements = $product->movements()->with('user')->latest('id')->simplePaginate(20);
+        return view('products.show', compact('product', 'movements'));
     }
 
     /**
@@ -61,7 +72,6 @@ class ProductController extends Controller
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'sku' => 'required|string|max:255|unique:products,sku,' . $product->id,
-            'quantity' => 'required|integer|min:0',
             'low_stock_threshold' => 'required|integer|min:0',
             'price' => 'required|numeric|min:0',
         ], [], ['low_stock_threshold' => 'reorder point']);

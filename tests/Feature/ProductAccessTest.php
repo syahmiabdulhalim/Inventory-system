@@ -46,8 +46,14 @@ class ProductAccessTest extends TestCase
         $this->get(route('products.edit', $product))->assertStatus($canEdit ? 200 : 403);
         $this->post(route('products.store'), ['sku' => 'PEN-2'] + $data)->assertStatus($canEdit ? 302 : 403);
         $this->assertSame($canEdit, Product::where('sku', 'PEN-2')->exists());
-        $this->put(route('products.update', $product), ['quantity' => 3] + $data)->assertStatus($canEdit ? 302 : 403);
-        $this->assertSame($canEdit ? 3 : 10, $product->fresh()->quantity);
+        $this->put(route('products.update', $product), ['name' => 'Blue pen', 'quantity' => 3] + $data)->assertStatus($canEdit ? 302 : 403);
+        $this->assertSame($canEdit ? 'Blue pen' : 'Pen', $product->fresh()->name);
+        $this->assertSame(10, $product->fresh()->quantity, 'Editing must not change stock.');
+
+        $show = $this->get(route('products.show', $product))->assertOk();
+        $role ? $show->assertSee('Record change') : $show->assertDontSee('Record change');
+        $this->post(route('products.movements.store', $product), ['reason' => 'sold', 'amount' => 1])->assertStatus($role ? 302 : 403);
+        $this->assertSame($role ? 9 : 10, $product->fresh()->quantity);
 
         $this->delete(route('products.destroy', $product))->assertStatus($canDelete ? 302 : 403);
         $this->assertSame($canDelete, $product->fresh()->trashed());
@@ -67,7 +73,7 @@ class ProductAccessTest extends TestCase
         $this->from(route('products.create'))->followingRedirects()
             ->post(route('products.store'), ['name' => 'Pen'])
             ->assertSee('value="Pen"', false)
-            ->assertSee('The quantity field is required.')
+            ->assertSee('The opening stock field is required.')
             ->assertSee('The reorder point field is required.')
             ->assertSee('The price field is required.');
     }

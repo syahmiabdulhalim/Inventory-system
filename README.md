@@ -4,11 +4,11 @@ A simple inventory management system built with Laravel for small businesses.
 
 ## Features
 - Add, edit, delete products
-- Track stock quantities
+- Record every stock change (received, sold, damaged or lost, stock count) with who made it and when
 - Low stock alert (products at or below their reorder point are listed first and marked in red)
 - Soft deletes — data never permanently lost
 - Input validation and mass assignment protection
-- Roles: `admin` (full access), `manager` (add and edit products), `staff` (view only, default for new sign-ups)
+- Roles: `admin` (full access), `manager` (add and edit products), `staff` (view products and record stock changes, default for new sign-ups)
 
 ## Tech Stack
 - Laravel 13

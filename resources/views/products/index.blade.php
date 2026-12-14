@@ -1,7 +1,6 @@
 @php
     $lowCount = $products->filter->isLowStock()->count();
     $canEdit = auth()->user()->hasAnyRole(['admin', 'manager']);
-    // The reorder point sits at 40% of every bar, so it forms one line down the list.
     $columns = $canEdit
         ? 'md:grid-cols-[12rem_minmax(0,1fr)_7rem_8rem_7rem]'
         : 'md:grid-cols-[12rem_minmax(0,1fr)_7rem_8rem]';
@@ -35,21 +34,13 @@
             @foreach ($products as $product)
                 @php
                     $low = $product->isLowStock();
-                    $fill = $product->low_stock_threshold > 0
-                        ? min(100, $product->quantity / $product->low_stock_threshold * 40)
-                        : ($product->quantity > 0 ? 100 : 0);
                 @endphp
                 <li class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 border-b border-rule last:border-b-0 {{ $columns }}">
                     <div class="pt-4 md:py-4">
-                        <h2 class="break-words font-semibold">{{ $product->name }}</h2>
+                        <h2 class="break-words font-semibold"><a href="{{ route('products.show', $product) }}" class="underline-offset-4 hover:underline">{{ $product->name }}</a></h2>
                         <p class="break-words text-sm text-steel">SKU {{ $product->sku }}</p>
                     </div>
-                    <div class="relative order-last col-span-2 flex h-12 items-center md:order-none md:col-span-1 md:h-auto" aria-hidden="true">
-                        <div class="h-3 w-full bg-rule">
-                            <div class="h-full {{ $low ? 'bg-reorder' : 'bg-board' }}" style="width: {{ round($fill, 1) }}%"></div>
-                        </div>
-                        <div class="absolute -top-px bottom-0 left-[40%] w-0.5 bg-ink"></div>
-                    </div>
+                    <x-stock-bar :product="$product" class="order-last col-span-2 h-12 md:order-none md:col-span-1 md:h-auto" />
                     <div class="pt-4 text-right tabular-nums md:py-4">
                         <p class="text-xl font-bold leading-6 {{ $low ? 'text-reorder' : '' }}">{{ number_format($product->quantity) }}<span class="text-sm font-medium md:sr-only"> in stock</span></p>
                         <p class="text-sm {{ $low ? 'font-semibold text-reorder' : 'text-steel' }}">{{ $low ? 'Reorder now' : 'Reorder at '.number_format($product->low_stock_threshold) }}</p>

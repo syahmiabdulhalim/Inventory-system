@@ -1,0 +1,87 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Product;
+use App\Models\User;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class StockMovementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+        $this->user = User::factory()->create(['name' => 'Aina'])->assignRole('admin');
+        $this->actingAs($this->user);
+    }
+
+    private function product(int $quantity = 10): Product
+    {
+        $this->post(route('products.store'), [
+            'name' => 'Pen', 'sku' => 'PEN-1', 'quantity' => $quantity, 'low_stock_threshold' => 5, 'price' => 2,
+        ])->assertRedirect(route('products.index'));
+
+        return Product::sole();
+    }
+
+    private function record(Product $product, string $reason, mixed $amount)
+    {
+        return $this->post(route('products.movements.store', $product), compact('reason', 'amount'));
+    }
+
+    public function test_each_reason_changes_stock_and_is_kept_in_the_history(): void
+    {
+        $product = $this->product(10);
+        foreach ([['received', 20], ['sold', 3], ['damaged', 2], ['count', 24], ['count', 0]] as [$reason, $amount]) {
+            $this->record($product, $reason, $amount)->assertRedirect(route('products.show', $product));
+        }
+
+        $this->assertSame(0, $product->fresh()->quantity);
+        $this->assertSame(
+            [['opening', 10, 10], ['received', 20, 30], ['sold', -3, 27], ['damaged', -2, 25], ['count', -1, 24], ['count', -24, 0]],
+            $product->movements()->orderBy('id')->get()->map(fn ($m) => [$m->reason, $m->change, $m->quantity_after])->all(),
+        );
+        $this->get(route('products.show', $product))
+            ->assertSeeInOrder(['Stock count', 'Damaged or lost', 'Sold', 'Received', 'Opening stock']);
+    }
+
+    public function test_bad_changes_are_refused_and_nothing_is_saved(): void
+    {
+        $product = $this->product(3);
+
+        $this->record($product, 'sold', 5)->assertSessionHasErrors(['amount' => 'Only 3 in stock. If that is wrong, record a stock count first.']);
+        $this->record($product, 'sold', 0)->assertSessionHasErrors('amount');
+        $this->record($product, 'sold', -5)->assertSessionHasErrors('amount');
+        $this->record($product, 'opening', 5)->assertSessionHasErrors('reason');
+
+        $this->assertSame(3, $product->fresh()->quantity);
+        $this->assertSame(1, $product->movements()->count());
+    }
+
+    public function test_history_survives_a_deleted_account(): void
+    {
+        $product = $this->product();
+        $this->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect('/');
+
+        $this->actingAs(User::factory()->create())->get(route('products.show', $product))
+            ->assertOk()->assertSee('Deleted user')->assertDontSee('Aina');
+    }
+
+    public function test_existing_products_get_an_opening_entry_when_migrating(): void
+    {
+        $product = $this->product(7);
+        $migration = require database_path('migrations/2026_12_15_000000_create_stock_movements_table.php');
+        $migration->down();
+        $migration->up();
+
+        $this->assertSame([7, 7], [$product->movements()->sole()->change, $product->movements()->sole()->quantity_after]);
+        $this->get(route('products.show', $product))->assertSee('Stock when history began')->assertDontSee('Deleted user');
+    }
+}
