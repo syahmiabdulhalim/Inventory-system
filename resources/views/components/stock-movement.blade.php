@@ -1,8 +1,19 @@
-@props(['movement'])
+@props(['movement', 'showProduct' => false])
 
 <li class="flex justify-between gap-6 border-b border-rule py-3 last:border-b-0">
     <div class="min-w-0">
-        <p class="font-semibold">{{ $movement->label() }}</p>
+        @if ($showProduct)
+            <p class="break-words font-semibold">
+                @if ($movement->product->trashed())
+                    {{ $movement->product->name }} <span class="text-sm font-normal text-steel">(deleted)</span>
+                @else
+                    <a href="{{ route('products.show', $movement->product) }}" class="underline-offset-4 hover:underline">{{ $movement->product->name }}</a>
+                @endif
+            </p>
+            <p class="text-sm">{{ $movement->label() }}</p>
+        @else
+            <p class="font-semibold">{{ $movement->label() }}</p>
+        @endif
         <p class="break-words text-sm text-steel">
             @if ($movement->reason !== 'existing'){{ $movement->user->name ?? 'Deleted user' }},@endif
             <time datetime="{{ $movement->created_at->toIso8601String() }}">{{ $movement->created_at->diffForHumans() }}</time>

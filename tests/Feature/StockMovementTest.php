@@ -84,4 +84,19 @@ class StockMovementTest extends TestCase
         $this->assertSame([7, 7], [$product->movements()->sole()->change, $product->movements()->sole()->quantity_after]);
         $this->get(route('products.show', $product))->assertSee('Stock when history began')->assertDontSee('Deleted user');
     }
+
+    public function test_dashboard_shows_what_to_reorder_and_recent_changes(): void
+    {
+        $this->get(route('dashboard'))->assertOk()->assertSee('Nothing to reorder.')->assertSee('No stock changes yet.');
+
+        $product = $this->product(10);
+        $this->get(route('dashboard'))->assertSee('Nothing to reorder.')->assertSee('Opening stock');
+
+        $this->record($product, 'sold', 5);
+        $this->get(route('dashboard'))->assertDontSee('Nothing to reorder.')->assertSee('reorder at 5')->assertSeeInOrder(['Sold', 'Aina', 'Opening stock']);
+
+        $this->delete(route('products.destroy', $product));
+        $this->get(route('dashboard'))->assertSee('Nothing to reorder.')->assertSee('Pen')->assertSee('(deleted)')
+            ->assertDontSee(route('products.show', $product));
+    }
 }
