@@ -14,7 +14,7 @@
 
     <x-panel aria-label="Stock">
         <div class="flex flex-col gap-5 sm:flex-row">
-            <x-product-photo :product="$product" class="h-44 w-full !bg-mist sm:w-44" />
+            <x-product-photo :product="$product" class="h-44 w-full !bg-mist sm:w-44 {{ $product->photo ? '' : '!hidden sm:!flex' }}" />
             <div class="flex min-w-0 flex-1 flex-col items-start">
                 <x-stock-status :product="$product" />
                 <p class="mt-3 break-words text-steel">SKU {{ $product->sku }}, RM{{ number_format($product->price, 2) }}</p>

@@ -6,6 +6,7 @@ A simple inventory management system built with Laravel for small businesses.
 - Add, edit, delete products
 - Record every stock change (received, sold, damaged or lost, stock count) with who made it and when
 - Dashboard with what to reorder and the latest stock changes
+- One photo per product
 - Search by name or SKU, and filter to what needs reordering
 - Low stock alert (products at or below their reorder point are listed first and marked in red)
 - Soft deletes — data never permanently lost
@@ -28,5 +29,6 @@ cp .env.example .env
 php artisan key:generate
 php artisan migrate --seed # local only: creates admin test@example.com / password
 php artisan db:seed --class=DemoSeeder # optional: sample shop, local only
+php artisan storage:link
 php artisan serve
 ```

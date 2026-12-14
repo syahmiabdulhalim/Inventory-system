@@ -6,6 +6,8 @@ use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -89,5 +91,32 @@ class ProductAccessTest extends TestCase
         $this->get(route('products.index', ['reorder' => 1]))->assertSee('1 product to reorder')->assertDontSee('Apple');
         $this->get(route('products.index', ['search' => 'appl', 'reorder' => 1]))->assertSee('No products match.');
         $this->get(route('products.index', ['search' => ['x']]))->assertRedirect();
+    }
+
+    public function test_photos_are_saved_kept_replaced_and_checked(): void
+    {
+        $disk = Storage::fake('public');
+        $this->seed(RoleSeeder::class);
+        $this->actingAs(User::factory()->create()->assignRole('manager'));
+        $data = ['name' => 'Pen', 'sku' => 'PEN-1', 'quantity' => 6, 'low_stock_threshold' => 5, 'price' => 2];
+
+        $this->post(route('products.store'), $data + ['photo' => UploadedFile::fake()->image('pen.jpg')])->assertSessionHasNoErrors();
+        $product = Product::sole();
+        $first = $product->photo;
+        $disk->assertExists($first);
+        $this->get(route('products.index'))->assertSee('storage/'.$first);
+
+        // Saving with an empty file box keeps the photo.
+        $this->put(route('products.update', $product), $data + ['photo' => ''])->assertSessionHasNoErrors();
+        $this->assertSame($first, $product->fresh()->photo);
+
+        foreach ([UploadedFile::fake()->create('x.php', 1, 'application/x-php'), UploadedFile::fake()->createWithContent('x.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>'), UploadedFile::fake()->image('big.jpg')->size(2049)] as $bad) {
+            $this->put(route('products.update', $product), $data + ['photo' => $bad])->assertSessionHasErrors('photo');
+        }
+        $disk->assertExists($first);
+
+        $this->put(route('products.update', $product), $data + ['photo' => UploadedFile::fake()->image('new.png')])->assertSessionHasNoErrors();
+        $disk->assertMissing($first);
+        $disk->assertExists($product->fresh()->photo);
     }
 }

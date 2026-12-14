@@ -8,3 +8,11 @@
     <x-product-field name="low_stock_threshold" label="Reorder point" type="number" :value="$product->low_stock_threshold ?? null" hint="Stock at or below this number is marked for reorder." required min="0" />
 </div>
 <x-product-field name="price" label="Price (RM)" type="number" :value="$product->price ?? null" required min="0" step="0.01" />
+<div class="flex items-start gap-4">
+    @isset($product->photo)
+        <x-product-photo :product="$product" class="h-20 w-20" />
+    @endisset
+    <div class="min-w-0 flex-1">
+        <x-product-field name="photo" label="Photo (optional)" type="file" :hint="isset($product->photo) ? 'Choose a file to replace this photo. JPG, PNG or WebP, up to 2 MB.' : 'JPG, PNG or WebP, up to 2 MB.'" accept="image/jpeg,image/png,image/webp" />
+    </div>
+</div>

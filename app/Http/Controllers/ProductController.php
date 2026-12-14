@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Product;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class ProductController extends Controller
 {
@@ -45,7 +46,10 @@ class ProductController extends Controller
             'quantity' => 'required|integer|min:0',
             'low_stock_threshold' => 'required|integer|min:0',
             'price' => 'required|numeric|min:0',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ], [], ['low_stock_threshold' => 'reorder point', 'quantity' => 'opening stock']);
+
+        $validated = $this->storePhoto($request, $validated);
 
         DB::transaction(fn () => Product::create(['quantity' => 0] + $validated)
             ->recordMovement('opening', (int) $validated['quantity'], $request->user()));
@@ -82,8 +86,15 @@ class ProductController extends Controller
             'sku' => 'required|string|max:255|unique:products,sku,' . $product->id,
             'low_stock_threshold' => 'required|integer|min:0',
             'price' => 'required|numeric|min:0',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ], [], ['low_stock_threshold' => 'reorder point']);
-        $product->update($validated);
+
+        $oldPhoto = $product->photo;
+        $product->update($this->storePhoto($request, $validated));
+        if ($oldPhoto && $oldPhoto !== $product->photo) {
+            Storage::disk('public')->delete($oldPhoto);
+        }
+
         return redirect()->route('products.index');
     }
 
@@ -95,5 +106,15 @@ class ProductController extends Controller
         $product = Product::findOrFail($id);
         $product->delete();
         return redirect()->route('products.index');
+    }
+
+    /** Swaps the uploaded file for its saved path. Without an upload, the current photo stays. */
+    private function storePhoto(Request $request, array $validated): array
+    {
+        unset($validated['photo']);
+
+        return $request->hasFile('photo')
+            ? ['photo' => $request->file('photo')->store('products', 'public')] + $validated
+            : $validated;
     }
 }

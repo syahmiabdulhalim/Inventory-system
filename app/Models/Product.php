@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 class Product extends Model
 {
     use SoftDeletes;
-    protected $fillable = ['name', 'description', 'sku', 'quantity', 'low_stock_threshold', 'price'];
+    protected $fillable = ['name', 'description', 'sku', 'quantity', 'low_stock_threshold', 'price', 'photo'];
 
     public function isLowStock(): bool
     {

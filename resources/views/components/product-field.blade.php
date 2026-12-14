@@ -5,7 +5,7 @@
     $control = $attributes->merge([
         'id' => $name,
         'name' => $name,
-        'class' => 'mt-1 block w-full rounded-lg bg-white text-sm text-ink focus:border-board focus:ring-board '.($errors->has($name) ? 'border-reorder' : 'border-steel'),
+        'class' => ($type === 'file' ? 'border p-2 ' : '').'mt-1 block w-full rounded-lg bg-white text-sm text-ink focus:border-board focus:ring-board '.($errors->has($name) ? 'border-reorder' : 'border-steel'),
         'aria-describedby' => $describedBy ?: null,
         'aria-invalid' => $errors->has($name) ? 'true' : null,
     ]);
@@ -16,7 +16,7 @@
     @if ($type === 'textarea')
         <textarea rows="3" {{ $control }}>{{ old($name, $value) }}</textarea>
     @else
-        <input type="{{ $type }}" value="{{ old($name, $value) }}" {{ $control }}>
+        <input type="{{ $type }}" @if ($type !== 'file') value="{{ old($name, $value) }}" @endif {{ $control }}>
     @endif
     @if ($hint)
         <p id="{{ $name }}-hint" class="mt-1 text-sm text-steel">{{ $hint }}</p>
