@@ -8,6 +8,7 @@ A simple inventory management system built with Laravel for small businesses.
 - Low stock alert (row turns red when quantity drops below threshold)
 - Soft deletes — data never permanently lost
 - Input validation and mass assignment protection
+- Roles: `admin` (full access), `manager` (add and edit products), `staff` (view only, default for new sign-ups)
 
 ## Tech Stack
 - Laravel 13
@@ -22,6 +23,6 @@ cd Inventory-system
 composer install
 cp .env.example .env
 php artisan key:generate
-php artisan migrate
+php artisan migrate --seed # local only: creates admin test@example.com / password
 php artisan serve
 ```

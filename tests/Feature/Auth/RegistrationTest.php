@@ -26,6 +26,7 @@ class RegistrationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
+        $this->assertTrue(auth()->user()->hasExactRoles('staff'));
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 }
