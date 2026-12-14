@@ -86,6 +86,14 @@ class StockMovementTest extends TestCase
         $this->get(route('products.show', $product))->assertSee('Stock when history began')->assertDontSee('Deleted user');
     }
 
+    public function test_history_shows_malaysian_date_and_time(): void
+    {
+        $this->travelTo('2026-12-14 17:30:00'); // UTC
+        $product = $this->product();
+
+        $this->get(route('products.show', $product))->assertSee('15 Dec 2026, 1:30 am');
+    }
+
     public function test_dashboard_shows_what_to_reorder_and_recent_changes(): void
     {
         $this->get(route('dashboard'))->assertOk()->assertSee('Nothing to reorder.')->assertSee('No stock changes yet.');
