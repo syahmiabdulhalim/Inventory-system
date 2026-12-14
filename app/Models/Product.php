@@ -9,4 +9,9 @@ class Product extends Model
 {
     use SoftDeletes;
     protected $fillable = ['name', 'description', 'sku', 'quantity', 'low_stock_threshold', 'price'];
+
+    public function isLowStock(): bool
+    {
+        return $this->quantity <= $this->low_stock_threshold;
+    }
 }

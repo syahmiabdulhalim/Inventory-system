@@ -1,71 +1,74 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inventory System</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-</head>
-<body class="bg-gray-100 min-h-screen">
-    <nav class="bg-white shadow px-6 py-4 mb-8">
-       <div class="flex items-center gap-6">
-    <h1 class="text-xl font-bold text-gray-800">Inventory System</h1>
-    <a href="{{ route('dashboard') }}" class="text-sm text-gray-500 hover:text-gray-800">← Dashboard</a>
-</div>
-    </nav>
-    <div class="max-w-6xl mx-auto px-4">
-        <div class="flex justify-between items-center mb-6">
-            <h2 class="text-2xl font-semibold text-gray-700">Products</h2>
-            @hasanyrole('admin|manager')
-            <a href="{{ route('products.create') }}" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">+ Add Product</a>
-            @endhasanyrole
+@php
+    $lowCount = $products->filter->isLowStock()->count();
+    $canEdit = auth()->user()->hasAnyRole(['admin', 'manager']);
+    // The reorder point sits at 40% of every bar, so it forms one line down the list.
+    $columns = $canEdit
+        ? 'md:grid-cols-[12rem_minmax(0,1fr)_7rem_8rem_7rem]'
+        : 'md:grid-cols-[12rem_minmax(0,1fr)_7rem_8rem]';
+@endphp
+
+<x-shop-layout title="Products">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <h1 class="text-3xl font-bold">Products</h1>
+            @if ($products->isNotEmpty())
+                <p class="mt-1 text-lg {{ $lowCount ? 'font-semibold text-reorder' : 'text-steel' }}">
+                    {{ $lowCount ? $lowCount.' '.Str::plural('product', $lowCount).' to reorder' : 'Nothing to reorder' }}
+                </p>
+            @endif
         </div>
-        <div class="bg-white rounded shadow overflow-hidden">
-            <table class="w-full text-sm">
-                <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
-                    <tr>
-                        <th class="px-6 py-3 text-left">Name</th>
-                        <th class="px-6 py-3 text-left">SKU</th>
-                        <th class="px-6 py-3 text-left">Quantity</th>
-                        <th class="px-6 py-3 text-left">Threshold</th>
-                        <th class="px-6 py-3 text-left">Price</th>
-                        @hasanyrole('admin|manager')
-                        <th class="px-6 py-3 text-left">Actions</th>
-                        @endhasanyrole
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200">
-                    @foreach($products as $product)
-                    <tr class="{{ $product->quantity <= $product->low_stock_threshold ? 'bg-red-50' : '' }}">
-                        <td class="px-6 py-4 font-medium text-gray-900">{{ $product->name }}</td>
-                        <td class="px-6 py-4 text-gray-500">{{ $product->sku }}</td>
-                        <td class="px-6 py-4">
-                            <span class="{{ $product->quantity <= $product->low_stock_threshold ? 'text-red-600 font-bold' : 'text-gray-700' }}">
-                                {{ $product->quantity }}
-                                @if($product->quantity <= $product->low_stock_threshold)
-                                    ⚠️ Low Stock
-                                @endif
-                            </span>
-                        </td>
-                        <td class="px-6 py-4 text-gray-500">{{ $product->low_stock_threshold }}</td>
-                        <td class="px-6 py-4 text-gray-700">RM{{ number_format($product->price, 2) }}</td>
-                        @hasanyrole('admin|manager')
-                        <td class="px-6 py-4">
-                            <a href="{{ route('products.edit', $product->id) }}" class="text-blue-600 hover:underline mr-3">Edit</a>
-                            @role('admin')
-                            <form action="{{ route('products.destroy', $product->id) }}" method="POST" style="display:inline">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="text-red-600 hover:underline" onclick="return confirm('Delete this product?')">Delete</button>
-                            </form>
-                            @endrole
-                        </td>
-                        @endhasanyrole
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
+        @if ($canEdit)
+            <a href="{{ route('products.create') }}" class="rounded-sm bg-board px-5 py-2.5 font-semibold text-white hover:bg-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-board">Add product</a>
+        @endif
     </div>
-</body>
-</html>
+
+    @if ($products->isEmpty())
+        <p class="mt-10 text-lg">{{ $canEdit ? 'No products yet. Add your first one to start tracking stock.' : 'No products yet. They will show here once a manager adds them.' }}</p>
+    @else
+        <div class="mt-10 hidden gap-x-6 pb-2 text-sm text-steel md:grid {{ $columns }}" aria-hidden="true">
+            <span>Product</span>
+            <span class="relative"><span class="absolute left-[40%] -translate-x-1/2 whitespace-nowrap font-medium text-ink">Reorder point</span></span>
+            <span class="text-right">In stock</span>
+            <span class="text-right">Price</span>
+        </div>
+        <ul class="mt-6 border-y border-rule md:mt-0">
+            @foreach ($products as $product)
+                @php
+                    $low = $product->isLowStock();
+                    $fill = $product->low_stock_threshold > 0
+                        ? min(100, $product->quantity / $product->low_stock_threshold * 40)
+                        : ($product->quantity > 0 ? 100 : 0);
+                @endphp
+                <li class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 border-b border-rule last:border-b-0 {{ $columns }}">
+                    <div class="pt-4 md:py-4">
+                        <h2 class="break-words font-semibold">{{ $product->name }}</h2>
+                        <p class="break-words text-sm text-steel">SKU {{ $product->sku }}</p>
+                    </div>
+                    <div class="relative order-last col-span-2 flex h-12 items-center md:order-none md:col-span-1 md:h-auto" aria-hidden="true">
+                        <div class="h-3 w-full bg-rule">
+                            <div class="h-full {{ $low ? 'bg-reorder' : 'bg-board' }}" style="width: {{ round($fill, 1) }}%"></div>
+                        </div>
+                        <div class="absolute -top-px bottom-0 left-[40%] w-0.5 bg-ink"></div>
+                    </div>
+                    <div class="pt-4 text-right tabular-nums md:py-4">
+                        <p class="text-xl font-bold leading-6 {{ $low ? 'text-reorder' : '' }}">{{ number_format($product->quantity) }}<span class="text-sm font-medium md:sr-only"> in stock</span></p>
+                        <p class="text-sm {{ $low ? 'font-semibold text-reorder' : 'text-steel' }}">{{ $low ? 'Reorder now' : 'Reorder at '.number_format($product->low_stock_threshold) }}</p>
+                    </div>
+                    <p class="pt-1 tabular-nums md:py-4 md:text-right">RM{{ number_format($product->price, 2) }}</p>
+                    @if ($canEdit)
+                        <div class="flex items-start justify-end gap-4 pt-1 md:py-4">
+                            <a href="{{ route('products.edit', $product) }}" aria-label="Edit {{ $product->name }}" class="font-medium text-board underline underline-offset-4 hover:text-ink">Edit</a>
+                            @role('admin')
+                                <form action="{{ route('products.destroy', $product) }}" method="POST" onsubmit="return confirm('Delete this product?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" aria-label="Delete {{ $product->name }}" class="font-medium underline underline-offset-4 hover:text-reorder">Delete</button>
+                                </form>
+                            @endrole
+                        </div>
+                    @endif
+                </li>
+            @endforeach
+        </ul>
+    @endif
+</x-shop-layout>

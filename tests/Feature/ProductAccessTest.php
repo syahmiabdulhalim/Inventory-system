@@ -38,8 +38,8 @@ class ProductAccessTest extends TestCase
 
         $index = $this->get(route('products.index'))->assertOk()->assertSee('PEN-1');
         $canEdit
-            ? $index->assertSee('Add Product')->assertSee(route('products.edit', $product))
-            : $index->assertDontSee('Add Product')->assertDontSee('Actions');
+            ? $index->assertSee('Add product')->assertSee(route('products.edit', $product))
+            : $index->assertDontSee('Add product')->assertDontSee('Edit');
         $canDelete ? $index->assertSee('Delete') : $index->assertDontSee('Delete');
 
         $this->get(route('products.create'))->assertStatus($canEdit ? 200 : 403);
@@ -51,5 +51,24 @@ class ProductAccessTest extends TestCase
 
         $this->delete(route('products.destroy', $product))->assertStatus($canDelete ? 302 : 403);
         $this->assertSame($canDelete, $product->fresh()->trashed());
+    }
+
+    public function test_low_stock_is_listed_first_and_form_errors_are_shown(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $this->actingAs(User::factory()->create()->assignRole('admin'));
+
+        $data = ['quantity' => 6, 'low_stock_threshold' => 5, 'price' => 2];
+        Product::create(['name' => 'Apple', 'sku' => 'A'] + $data);
+        Product::create(['name' => 'Zinc', 'sku' => 'Z', 'quantity' => 5] + $data);
+
+        $this->get(route('products.index'))->assertSeeInOrder(['1 product to reorder', 'Zinc', 'Apple']);
+
+        $this->from(route('products.create'))->followingRedirects()
+            ->post(route('products.store'), ['name' => 'Pen'])
+            ->assertSee('value="Pen"', false)
+            ->assertSee('The quantity field is required.')
+            ->assertSee('The reorder point field is required.')
+            ->assertSee('The price field is required.');
     }
 }

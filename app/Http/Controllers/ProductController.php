@@ -12,7 +12,7 @@ class ProductController extends Controller
      */
     public function index()
     {
-        $products = Product::all();
+        $products = Product::orderByRaw('quantity <= low_stock_threshold desc')->orderBy('name')->get();
         return view('products.index', compact('products'));
     }
 
@@ -36,7 +36,7 @@ class ProductController extends Controller
             'quantity' => 'required|integer|min:0',
             'low_stock_threshold' => 'required|integer|min:0',
             'price' => 'required|numeric|min:0',
-        ]);
+        ], [], ['low_stock_threshold' => 'reorder point']);
         
         
         Product::create($validated);
@@ -73,7 +73,7 @@ class ProductController extends Controller
             'quantity' => 'required|integer|min:0',
             'low_stock_threshold' => 'required|integer|min:0',
             'price' => 'required|numeric|min:0',
-        ]);
+        ], [], ['low_stock_threshold' => 'reorder point']);
         $product->update($validated);
         return redirect()->route('products.index');
     }
