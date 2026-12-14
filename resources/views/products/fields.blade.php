@@ -1,7 +1,7 @@
 <x-product-field name="name" label="Name" :value="$product->name ?? null" required maxlength="255" />
 <x-product-field name="description" label="Description (optional)" type="textarea" :value="$product->description ?? null" />
 <x-product-field name="sku" label="SKU" :value="$product->sku ?? null" hint="Each product needs its own code." required maxlength="255" />
-<div class="grid gap-6 sm:grid-cols-2">
+<div class="grid gap-5 sm:grid-cols-2">
     @empty($product)
         <x-product-field name="quantity" label="Opening stock" type="number" hint="How many you have now." required min="0" />
     @endempty

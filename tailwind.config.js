@@ -13,15 +13,19 @@ export default {
         extend: {
             fontFamily: {
                 sans: ['Figtree', ...defaultTheme.fontFamily.sans],
-                shop: ['Archivo', ...defaultTheme.fontFamily.sans],
+                shop: ['Geist', ...defaultTheme.fontFamily.sans],
             },
             colors: {
-                board: '#0F5C4A',
-                mist: '#F3F6F4',
-                ink: '#16231F',
-                steel: '#5B6B66',
-                rule: '#D3DCD8',
+                board: '#117A3B',
+                bar: '#16A34A',
+                mist: '#F4F5F4',
+                ink: '#1A1D1B',
+                steel: '#5D6560',
+                rule: '#E3E6E4',
                 reorder: '#C2321F',
+            },
+            backgroundImage: {
+                hatch: 'repeating-linear-gradient(135deg, #DDE1DE 0 3px, #F4F5F4 3px 6px)',
             },
         },
     },

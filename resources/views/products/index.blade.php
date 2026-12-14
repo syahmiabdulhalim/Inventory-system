@@ -1,65 +1,43 @@
 @php
-    $lowCount = $products->filter->isLowStock()->count();
     $canEdit = auth()->user()->hasAnyRole(['admin', 'manager']);
-    $columns = $canEdit
-        ? 'md:grid-cols-[12rem_minmax(0,1fr)_7rem_8rem_7rem]'
-        : 'md:grid-cols-[12rem_minmax(0,1fr)_7rem_8rem]';
+    $narrowed = $search !== '' || $reorderOnly;
 @endphp
 
 <x-shop-layout title="Products">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-            <h1 class="text-3xl font-bold">Products</h1>
-            @if ($products->isNotEmpty())
-                <p class="mt-1 text-lg {{ $lowCount ? 'font-semibold text-reorder' : 'text-steel' }}">
-                    {{ $lowCount ? $lowCount.' '.Str::plural('product', $lowCount).' to reorder' : 'Nothing to reorder' }}
-                </p>
-            @endif
-        </div>
-        @if ($canEdit)
-            <a href="{{ route('products.create') }}" class="rounded-sm bg-board px-5 py-2.5 font-semibold text-white hover:bg-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-board">Add product</a>
-        @endif
-    </div>
-
-    @if ($products->isEmpty())
-        <p class="mt-10 text-lg">{{ $canEdit ? 'No products yet. Add your first one to start tracking stock.' : 'No products yet. They will show here once a manager adds them.' }}</p>
-    @else
-        <div class="mt-10 hidden gap-x-6 pb-2 text-sm text-steel md:grid {{ $columns }}" aria-hidden="true">
-            <span>Product</span>
-            <span class="relative"><span class="absolute left-[40%] -translate-x-1/2 whitespace-nowrap font-medium text-ink">Reorder point</span></span>
-            <span class="text-right">In stock</span>
-            <span class="text-right">Price</span>
-        </div>
-        <ul class="mt-6 border-y border-rule md:mt-0">
-            @foreach ($products as $product)
-                @php
-                    $low = $product->isLowStock();
-                @endphp
-                <li class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 border-b border-rule last:border-b-0 {{ $columns }}">
-                    <div class="pt-4 md:py-4">
-                        <h2 class="break-words font-semibold"><a href="{{ route('products.show', $product) }}" class="underline-offset-4 hover:underline">{{ $product->name }}</a></h2>
-                        <p class="break-words text-sm text-steel">SKU {{ $product->sku }}</p>
-                    </div>
-                    <x-stock-bar :product="$product" class="order-last col-span-2 h-12 md:order-none md:col-span-1 md:h-auto" />
-                    <div class="pt-4 text-right tabular-nums md:py-4">
-                        <p class="text-xl font-bold leading-6 {{ $low ? 'text-reorder' : '' }}">{{ number_format($product->quantity) }}<span class="text-sm font-medium md:sr-only"> in stock</span></p>
-                        <p class="text-sm {{ $low ? 'font-semibold text-reorder' : 'text-steel' }}">{{ $low ? 'Reorder now' : 'Reorder at '.number_format($product->low_stock_threshold) }}</p>
-                    </div>
-                    <p class="pt-1 tabular-nums md:py-4 md:text-right">RM{{ number_format($product->price, 2) }}</p>
-                    @if ($canEdit)
-                        <div class="flex items-start justify-end gap-4 pt-1 md:py-4">
-                            <a href="{{ route('products.edit', $product) }}" aria-label="Edit {{ $product->name }}" class="font-medium text-board underline underline-offset-4 hover:text-ink">Edit</a>
-                            @role('admin')
-                                <form action="{{ route('products.destroy', $product) }}" method="POST" onsubmit="return confirm('Delete this product?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" aria-label="Delete {{ $product->name }}" class="font-medium underline underline-offset-4 hover:text-reorder">Delete</button>
-                                </form>
-                            @endrole
-                        </div>
-                    @endif
-                </li>
-            @endforeach
-        </ul>
+    @if ($canEdit)
+        <x-slot:actions>
+            <x-shop-button :href="route('products.create')"><x-icon name="plus" class="!h-4 !w-4" />Add product</x-shop-button>
+        </x-slot:actions>
     @endif
+
+    <x-panel aria-labelledby="list-heading">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="list-heading" class="font-semibold">{{ $products->count() }} {{ Str::plural('product', $products->count()) }}{{ $reorderOnly ? ' to reorder' : '' }}</h2>
+            <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+                <form action="{{ route('products.index') }}" method="GET" role="search" class="relative w-full sm:w-64">
+                    @if ($reorderOnly)<input type="hidden" name="reorder" value="1">@endif
+                    <button type="submit" aria-label="Search" class="absolute inset-y-0 left-0 px-3 text-steel hover:text-ink"><x-icon name="search" class="!h-4 !w-4" /></button>
+                    <input type="search" name="search" value="{{ $search }}" maxlength="255" aria-label="Search by name or SKU" placeholder="Search by name or SKU" class="w-full rounded-lg border-steel py-2 pl-9 text-sm placeholder:text-steel focus:border-board focus:ring-board">
+                </form>
+                <div class="flex rounded-lg bg-mist p-1 text-sm font-medium">
+                    @foreach ([['All', false], ['To reorder', true]] as [$label, $value])
+                        <a href="{{ route('products.index', array_filter(['search' => $search, 'reorder' => $value ? 1 : null])) }}" @if ($reorderOnly === $value) aria-current="true" @endif
+                            class="rounded-md px-3 py-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-board {{ $reorderOnly === $value ? 'bg-white shadow-sm ring-1 ring-rule' : 'text-steel hover:text-ink' }}">{{ $label }}</a>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+
+        @if ($products->isNotEmpty())
+            <ul class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                @foreach ($products as $product)
+                    <x-product-card :product="$product" />
+                @endforeach
+            </ul>
+        @elseif ($narrowed)
+            <p class="mt-6">No products match. <a href="{{ route('products.index') }}" class="font-medium text-board underline underline-offset-4 hover:text-ink">Show all products</a></p>
+        @else
+            <p class="mt-6">{{ $canEdit ? 'No products yet. Add your first one to start tracking stock.' : 'No products yet. They will show here once a manager adds them.' }}</p>
+        @endif
+    </x-panel>
 </x-shop-layout>

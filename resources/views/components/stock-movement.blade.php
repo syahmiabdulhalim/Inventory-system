@@ -16,7 +16,7 @@
         @endif
         <p class="break-words text-sm text-steel">
             @if ($movement->reason !== 'existing'){{ $movement->user->name ?? 'Deleted user' }},@endif
-            <time datetime="{{ $movement->created_at->toIso8601String() }}">{{ $showProduct ? $movement->created_at->diffForHumans() : $movement->created_at->timezone('Asia/Kuala_Lumpur')->format('j M Y, g:i a') }}</time>
+            <time datetime="{{ $movement->created_at->toIso8601String() }}">{{ $showProduct ? $movement->created_at->diffForHumans() : $movement->created_at->timezone(config('app.shop_timezone'))->format('j M Y, g:i a') }}</time>
         </p>
         @if ($movement->note)
             <p class="mt-1 break-words text-sm">{{ $movement->note }}</p>

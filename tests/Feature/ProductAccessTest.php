@@ -37,10 +37,7 @@ class ProductAccessTest extends TestCase
         $product = Product::create($data);
 
         $index = $this->get(route('products.index'))->assertOk()->assertSee('PEN-1');
-        $canEdit
-            ? $index->assertSee('Add product')->assertSee(route('products.edit', $product))
-            : $index->assertDontSee('Add product')->assertDontSee('Edit');
-        $canDelete ? $index->assertSee('Delete') : $index->assertDontSee('Delete');
+        $canEdit ? $index->assertSee('Add product') : $index->assertDontSee('Add product');
 
         $this->get(route('products.create'))->assertStatus($canEdit ? 200 : 403);
         $this->get(route('products.edit', $product))->assertStatus($canEdit ? 200 : 403);
@@ -51,6 +48,8 @@ class ProductAccessTest extends TestCase
         $this->assertSame(10, $product->fresh()->quantity, 'Editing must not change stock.');
 
         $show = $this->get(route('products.show', $product))->assertOk();
+        $canEdit ? $show->assertSee('Edit product') : $show->assertDontSee('Edit product');
+        $canDelete ? $show->assertSee('Delete') : $show->assertDontSee('Delete');
         $role ? $show->assertSee('Record change') : $show->assertDontSee('Record change');
         $this->post(route('products.movements.store', $product), ['reason' => 'sold', 'amount' => 1])->assertStatus($role ? 302 : 403);
         $this->assertSame($role ? 9 : 10, $product->fresh()->quantity);
@@ -68,7 +67,7 @@ class ProductAccessTest extends TestCase
         Product::create(['name' => 'Apple', 'sku' => 'A'] + $data);
         Product::create(['name' => 'Zinc', 'sku' => 'Z', 'quantity' => 5] + $data);
 
-        $this->get(route('products.index'))->assertSeeInOrder(['1 product to reorder', 'Zinc', 'Apple']);
+        $this->get(route('products.index'))->assertSeeInOrder(['2 products', 'Zinc', 'Apple']);
 
         $this->from(route('products.create'))->followingRedirects()
             ->post(route('products.store'), ['name' => 'Pen'])
@@ -76,5 +75,19 @@ class ProductAccessTest extends TestCase
             ->assertSee('The opening stock field is required.')
             ->assertSee('The reorder point field is required.')
             ->assertSee('The price field is required.');
+    }
+
+    public function test_products_can_be_searched_and_filtered(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $data = ['quantity' => 6, 'low_stock_threshold' => 5, 'price' => 2];
+        Product::create(['name' => 'Apple', 'sku' => 'FRT-1'] + $data);
+        Product::create(['name' => 'Zinc', 'sku' => 'MTL-1', 'quantity' => 5] + $data);
+
+        $this->get(route('products.index', ['search' => 'appl']))->assertSee('Apple')->assertDontSee('Zinc');
+        $this->get(route('products.index', ['search' => 'MTL']))->assertSee('Zinc')->assertDontSee('Apple');
+        $this->get(route('products.index', ['reorder' => 1]))->assertSee('1 product to reorder')->assertDontSee('Apple');
+        $this->get(route('products.index', ['search' => 'appl', 'reorder' => 1]))->assertSee('No products match.');
+        $this->get(route('products.index', ['search' => ['x']]))->assertRedirect();
     }
 }

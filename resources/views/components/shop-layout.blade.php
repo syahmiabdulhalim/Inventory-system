@@ -1,4 +1,10 @@
-@props(['title'])
+@props(['title', 'actions' => null])
+
+@php
+    $user = auth()->user();
+    $links = ['dashboard' => ['Dashboard', 'home'], 'products.index' => ['Products', 'box'], 'profile.edit' => ['Profile', 'user']];
+    $item = 'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-board';
+@endphp
 
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -7,25 +13,45 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }} | Inventory System</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=archivo:400,500,600,700&display=swap" rel="stylesheet">
+    <link href="https://fonts.bunny.net/css?family=geist:400,500,600,700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen bg-mist font-shop text-ink antialiased">
-    <header class="bg-board text-white">
-        @php($focus = 'underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white')
-        <nav aria-label="Main" class="mx-auto flex max-w-5xl flex-wrap items-baseline gap-x-6 gap-y-2 px-4 py-4 sm:px-6">
-            <a href="{{ route('dashboard') }}" class="w-full text-lg font-bold sm:w-auto {{ $focus }}">Inventory System</a>
-            @foreach (['dashboard' => 'Dashboard', 'products.index' => 'Products', 'profile.edit' => 'Profile'] as $route => $label)
+<body class="min-h-screen bg-mist font-shop text-ink antialiased lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+    <a href="#content" class="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:rounded-lg focus:bg-white focus:p-3">Skip to content</a>
+    <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-rule px-4 py-3 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:border-b-0 lg:p-4">
+        <a href="{{ route('dashboard') }}" class="flex items-center gap-3 rounded-lg font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-board lg:mb-4 lg:px-1">
+            <span class="rounded-lg bg-board p-1.5 text-white"><x-icon name="box" /></span>
+            Inventory System
+        </a>
+        <nav aria-label="Main" class="order-last flex w-full gap-1 lg:order-none lg:flex-col">
+            @foreach ($links as $route => [$label, $icon])
                 @php($current = request()->routeIs(Str::before($route, '.').'*'))
-                <a href="{{ route($route) }}" @if ($current) aria-current="page" @endif class="{{ $current ? 'underline decoration-2' : '' }} {{ $focus }}">{{ $label }}</a>
+                <a href="{{ route($route) }}" @if ($current) aria-current="page" @endif class="{{ $item }} {{ $current ? 'bg-white text-board shadow-sm ring-1 ring-rule' : 'text-steel hover:text-ink' }}">
+                    <x-icon :name="$icon" class="hidden sm:block" />{{ $label }}
+                </a>
             @endforeach
-            <form action="{{ route('logout') }}" method="POST" class="ml-auto">
-                @csrf
-                <button type="submit" class="{{ $focus }}">Log out</button>
-            </form>
         </nav>
+        <div class="lg:mt-auto lg:border-t lg:border-rule lg:pt-3">
+            <div class="hidden px-3 pb-2 lg:block">
+                <p class="truncate text-sm font-medium">{{ $user->name }}</p>
+                <p class="text-sm text-steel">{{ ucfirst($user->getRoleNames()->first() ?? 'View only') }}</p>
+            </div>
+            <form action="{{ route('logout') }}" method="POST">
+                @csrf
+                <button type="submit" class="{{ $item }} w-full text-steel hover:text-ink"><x-icon name="logout" />Log out</button>
+            </form>
+        </div>
     </header>
-    <main class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+    <main id="content" class="space-y-3 p-3 lg:pl-0">
+        <div class="flex min-h-11 flex-wrap items-center justify-between gap-3 px-1 py-1">
+            <h1 class="min-w-0 break-words text-xl font-semibold">{{ $title }}</h1>
+            @if ($actions)
+                <div class="flex flex-wrap items-center gap-3">{{ $actions }}</div>
+            @endif
+        </div>
+        @if (session('status'))
+            <p role="status" class="rounded-2xl border border-board bg-white px-5 py-3 font-medium text-board">{{ session('status') }}</p>
+        @endif
         {{ $slot }}
     </main>
 </body>

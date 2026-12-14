@@ -5,14 +5,14 @@
     $control = $attributes->merge([
         'id' => $name,
         'name' => $name,
-        'class' => 'mt-1 block w-full rounded-sm bg-white text-ink focus:border-board focus:ring-board '.($errors->has($name) ? 'border-reorder' : 'border-steel'),
+        'class' => 'mt-1 block w-full rounded-lg bg-white text-sm text-ink focus:border-board focus:ring-board '.($errors->has($name) ? 'border-reorder' : 'border-steel'),
         'aria-describedby' => $describedBy ?: null,
         'aria-invalid' => $errors->has($name) ? 'true' : null,
     ]);
 @endphp
 
 <div>
-    <label for="{{ $name }}" class="font-medium">{{ $label }}</label>
+    <label for="{{ $name }}" class="text-sm font-medium">{{ $label }}</label>
     @if ($type === 'textarea')
         <textarea rows="3" {{ $control }}>{{ old($name, $value) }}</textarea>
     @else

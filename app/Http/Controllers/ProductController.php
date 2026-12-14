@@ -11,10 +11,18 @@ class ProductController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $products = Product::orderByRaw('quantity <= low_stock_threshold desc')->orderBy('name')->get();
-        return view('products.index', compact('products'));
+        $request->validate(['search' => 'nullable|string|max:255']);
+        $search = trim($request->input('search') ?? '');
+        $reorderOnly = $request->boolean('reorder');
+
+        $products = Product::with('latestMovement.user')
+            ->when($search !== '', fn ($query) => $query->whereAny(['name', 'sku'], 'like', "%{$search}%"))
+            ->when($reorderOnly, fn ($query) => $query->whereColumn('quantity', '<=', 'low_stock_threshold'))
+            ->orderByRaw('quantity <= low_stock_threshold desc')->orderBy('name')->get();
+
+        return view('products.index', compact('products', 'search', 'reorderOnly'));
     }
 
     /**

@@ -14,8 +14,11 @@ Route::get('/', function () {
 
 Route::get('/dashboard', function () {
     return view('dashboard', [
-        'toReorder' => Product::whereColumn('quantity', '<=', 'low_stock_threshold')->orderBy('name')->get(),
+        'productCount' => Product::count(),
+        'toReorder' => Product::with('latestMovement.user')->whereColumn('quantity', '<=', 'low_stock_threshold')->orderBy('name')->get(),
         'movements' => StockMovement::with('product', 'user')->latest('id')->limit(10)->get(),
+        'changesToday' => StockMovement::where('reason', '!=', 'existing')
+            ->where('created_at', '>=', now(config('app.shop_timezone'))->startOfDay()->utc())->count(),
     ]);
 })->middleware(['auth', 'verified'])->name('dashboard');
 

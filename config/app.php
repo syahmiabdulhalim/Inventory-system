@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Times are stored in UTC and shown in the shop's own time.
+    'shop_timezone' => 'Asia/Kuala_Lumpur',
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

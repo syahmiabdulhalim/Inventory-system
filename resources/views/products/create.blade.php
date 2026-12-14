@@ -1,13 +1,12 @@
 <x-shop-layout title="Add product">
-    <div class="max-w-xl">
-        <h1 class="text-3xl font-bold">Add product</h1>
-        <form action="{{ route('products.store') }}" method="POST" class="mt-8 space-y-6">
+    <x-panel class="max-w-2xl">
+        <form action="{{ route('products.store') }}" method="POST" class="space-y-5">
             @csrf
             @include('products.fields')
-            <div class="flex items-center gap-6 pt-2">
-                <button type="submit" class="rounded-sm bg-board px-5 py-2.5 font-semibold text-white hover:bg-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-board">Add product</button>
-                <a href="{{ route('products.index') }}" class="font-medium underline-offset-4 hover:underline">Cancel</a>
+            <div class="flex items-center gap-5 pt-1">
+                <x-shop-button>Add product</x-shop-button>
+                <a href="{{ route('products.index') }}" class="text-sm font-medium underline-offset-4 hover:underline">Cancel</a>
             </div>
         </form>
-    </div>
+    </x-panel>
 </x-shop-layout>

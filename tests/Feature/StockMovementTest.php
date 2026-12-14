@@ -102,11 +102,21 @@ class StockMovementTest extends TestCase
         $this->get(route('dashboard'))->assertSee('Nothing to reorder.')->assertSee('Opening stock');
 
         $this->record($product, 'sold', 5);
-        $this->get(route('dashboard'))->assertDontSee('Nothing to reorder.')->assertSee('reorder at 5')->assertSeeInOrder(['Sold', 'Aina', 'Opening stock']);
+        $this->get(route('dashboard'))->assertDontSee('Nothing to reorder.')->assertSee('Reorder at 5')->assertSeeInOrder(['Sold', 'Aina', 'Opening stock']);
 
         $this->delete(route('products.destroy', $product));
         $this->get(route('dashboard'))->assertSee('Nothing to reorder.')->assertSee('Pen')->assertSee('(deleted)')
             ->assertDontSee(route('products.show', $product));
+    }
+
+    public function test_changes_today_start_at_midnight_in_malaysia(): void
+    {
+        $this->travelTo('2026-12-14 15:30:00'); // 11:30 pm in Malaysia
+        $product = $this->product();
+        $this->travelTo('2026-12-14 16:30:00'); // 12:30 am the next day
+        $this->record($product, 'sold', 1);
+
+        $this->get(route('dashboard'))->assertViewHas('changesToday', 1);
     }
 
     public function test_sample_shop_adds_up_and_is_only_added_once(): void
