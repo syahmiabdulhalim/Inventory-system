@@ -3,6 +3,7 @@
 namespace App\Models\Stock;
 
 use App\Models\Branches\Branch;
+use App\Models\Channels\ChannelConnection;
 use App\Models\Products\Product;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -45,7 +46,7 @@ class StockMovement extends Model
             'existing' => null,
             'shopify' => 'Shopify',
             // Marketplace orders have no user; name the marketplace instead.
-            default => $this->user->name ?? ($this->channel ? ucfirst($this->channel) : 'Deleted user'),
+            default => $this->user->name ?? ($this->channel ? (ChannelConnection::CHANNELS[$this->channel] ?? ucfirst($this->channel)) : 'Deleted user'),
         };
     }
 

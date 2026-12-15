@@ -6,6 +6,7 @@ use App\Models\Branches\Branch;
 use App\Services\Channels\LazadaClient;
 use App\Services\Channels\Marketplace;
 use App\Services\Channels\ShopeeClient;
+use App\Services\Channels\TikTokShopClient;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** A Shopee or Lazada shop this app is allowed to read and update. */
 class ChannelConnection extends Model
 {
-    public const CHANNELS = ['shopee' => 'Shopee', 'lazada' => 'Lazada'];
+    public const CHANNELS = ['shopee' => 'Shopee', 'lazada' => 'Lazada', 'tiktok' => 'TikTok Shop'];
 
     protected $guarded = ['id'];
 
@@ -30,7 +31,7 @@ class ChannelConnection extends Model
 
     public static function client(string $channel): Marketplace
     {
-        return app(['shopee' => ShopeeClient::class, 'lazada' => LazadaClient::class][$channel]);
+        return app(['shopee' => ShopeeClient::class, 'lazada' => LazadaClient::class, 'tiktok' => TikTokShopClient::class][$channel]);
     }
 
     public function marketplace(): Marketplace

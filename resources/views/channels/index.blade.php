@@ -1,11 +1,11 @@
-<x-shop-layout title="Shopee & Lazada">
+<x-shop-layout title="Marketplaces">
     @php($isAdmin = auth()->user()->hasRole('admin'))
 
     @error('channel')
         <p role="alert" class="mb-3 rounded-lg border border-reorder bg-white p-3 text-sm font-medium text-reorder">{{ $message }}</p>
     @enderror
 
-    <div class="grid items-start gap-3 lg:grid-cols-2">
+    <div class="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
         @foreach ($channels as $channel => ['label' => $label, 'enabled' => $enabled, 'connection' => $connection])
             <x-panel aria-labelledby="{{ $channel }}-heading">
                 <div class="flex items-start justify-between gap-3">
@@ -18,7 +18,7 @@
                 @if (! $enabled)
                     <p class="mt-2 text-sm text-steel">
                         Register an app on the {{ $label }} Open Platform, then put its keys in the server's .env file
-                        ({{ $channel === 'shopee' ? 'SHOPEE_PARTNER_ID and SHOPEE_PARTNER_KEY' : 'LAZADA_APP_KEY and LAZADA_APP_SECRET' }}).
+                        ({{ ['shopee' => 'SHOPEE_PARTNER_ID and SHOPEE_PARTNER_KEY', 'lazada' => 'LAZADA_APP_KEY and LAZADA_APP_SECRET', 'tiktok' => 'TIKTOK_SHOP_APP_KEY, TIKTOK_SHOP_APP_SECRET and TIKTOK_SHOP_SERVICE_ID'][$channel] }}).
                         Set the app's callback URL to <code class="break-all">{{ route('channels.callback', $channel) }}</code>.
                     </p>
                 @elseif (! $connection)

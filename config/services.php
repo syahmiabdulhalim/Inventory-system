@@ -57,6 +57,15 @@ return [
         'host' => env('LAZADA_HOST', 'https://api.lazada.com.my/rest'),
     ],
 
+    // TikTok Shop Partner Center app. service_id is the app's Service ID; the authorize page differs for US shops.
+    'tiktok_shop' => [
+        'app_key' => env('TIKTOK_SHOP_APP_KEY'),
+        'app_secret' => env('TIKTOK_SHOP_APP_SECRET'),
+        'service_id' => env('TIKTOK_SHOP_SERVICE_ID'),
+        'auth_url' => env('TIKTOK_SHOP_AUTH_URL', 'https://services.tiktokshop.com/open/authorize'),
+        'host' => env('TIKTOK_SHOP_HOST', 'https://open-api.tiktokglobalshop.com'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

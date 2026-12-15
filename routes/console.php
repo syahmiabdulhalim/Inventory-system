@@ -90,6 +90,6 @@ Artisan::command('channels:sync', function (ChannelSync $sync) {
             $this->error("{$connection->label()}: {$e->getMessage()}");
         }
     }
-})->purpose('Renew Shopee and Lazada tokens, match listings and bring in orders');
+})->purpose('Renew marketplace tokens, match listings and bring in orders');
 
 Schedule::command('channels:sync')->everyFifteenMinutes()->withoutOverlapping();

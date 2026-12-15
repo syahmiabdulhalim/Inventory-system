@@ -10,6 +10,7 @@ use App\Http\Controllers\Stock\StockMovementController;
 use App\Http\Controllers\Users\UserController;
 use App\Http\Controllers\Walmart\WalmartController;
 use App\Models\Branches\Branch;
+use App\Models\Channels\ChannelConnection;
 use App\Models\Products\Product;
 use App\Models\Stock\StockMovement;
 use Illuminate\Support\Facades\Route;
@@ -63,7 +64,7 @@ Route::middleware('auth')->group(function () {
     });
     Route::middleware(RoleMiddleware::using('admin'))->group(function () {
         Route::put('/walmart', [WalmartController::class, 'link'])->name('walmart.link');
-        Route::whereIn('channel', ['shopee', 'lazada'])->group(function () {
+        Route::whereIn('channel', array_keys(ChannelConnection::CHANNELS))->group(function () {
             Route::post('/channels/{channel}/connect', [ChannelController::class, 'connect'])->name('channels.connect');
             Route::get('/channels/{channel}/callback', [ChannelController::class, 'callback'])->name('channels.callback');
         });
