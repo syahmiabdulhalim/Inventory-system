@@ -7,7 +7,7 @@
     @endphp
     @if ($tab !== 'shopify')
         <x-slot:actions>
-            <x-shop-button type="button" x-data @click="$dispatch('{{ $tab === 'people' ? 'add-person' : 'add-branch' }}')"><x-icon name="plus" class="!h-4 !w-4" />{{ $tab === 'people' ? 'Add person' : 'Add branch' }}</x-shop-button>
+            <x-shop-button type="button" data-dialog="{{ $tab === 'people' ? 'add-person' : 'add-branch' }}"><x-icon name="plus" class="!h-4 !w-4" />{{ $tab === 'people' ? 'Add person' : 'Add branch' }}</x-shop-button>
         </x-slot:actions>
     @endif
 
@@ -24,31 +24,24 @@
 
     <div class="space-y-3">
         @if ($tab === 'branches')
-        <x-panel aria-labelledby="branches-heading" class="min-w-0"
-            x-data="{ adding: {{ $errors->has('branch_name') ? 'true' : 'false' }}, open: {{ Js::from($branches->count() <= 3 ? $branches->pluck('id')->mapWithKeys(fn ($id) => [$id => true]) : (object) []) }} }" @add-branch.window="adding = true; $nextTick(() => $refs.branchName.focus())">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 id="branches-heading" class="font-semibold">{{ number_format($branches->total()) }} {{ Str::plural('branch', $branches->total()) }}</h2>
-                <form action="{{ route('branches.index') }}" method="GET" role="search" class="relative w-full sm:w-72">
-                    <input type="hidden" name="tab" value="branches">
-                    <button type="submit" aria-label="Search branches" class="absolute inset-y-0 left-0 px-3 text-steel hover:text-ink"><x-icon name="search" class="!h-4 !w-4" /></button>
-                    <input type="search" name="branch_search" value="{{ $branchSearch }}" maxlength="100" autocomplete="off" aria-label="Search branches" placeholder="Search branches"
-                        class="w-full rounded-lg border-steel py-2 pl-9 text-sm placeholder:text-steel focus:border-board focus:ring-board">
-                </form>
-            </div>
-
-            <form action="{{ route('branches.store') }}" method="POST" x-show="adding" x-cloak class="mt-4 flex flex-wrap items-start gap-3 rounded-xl bg-mist p-4">
+        <x-popout id="add-branch" title="Add a branch" :open="$errors->has('branch_name')">
+            <form action="{{ route('branches.store') }}" method="POST" class="space-y-4">
                 @csrf
-                <div class="min-w-[14rem] flex-1">
-                    <x-product-field name="branch_name" label="New branch name" hint="Every product starts at 0 there." required maxlength="100" x-ref="branchName" />
-                </div>
-                <div class="flex items-center gap-3 sm:pt-6">
-                    <x-shop-button>Add branch</x-shop-button>
-                    <button type="button" @click="adding = false" class="{{ $link }} text-ink">Cancel</button>
+                <x-product-field name="branch_name" label="Name" hint="Every product starts at 0 there." required maxlength="100" autocomplete="off" autofocus />
+                <div class="flex items-center gap-3">
+                    <x-shop-button><x-icon name="plus" class="!h-4 !w-4" />Add branch</x-shop-button>
+                    <button type="button" data-dialog-close class="rounded-lg px-2 py-1.5 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">Cancel</button>
                 </div>
             </form>
+        </x-popout>
+        <x-panel aria-labelledby="branches-heading" class="min-w-0"
+            x-data="{ open: {{ Js::from($branches->count() <= 3 ? $branches->pluck('id')->mapWithKeys(fn ($id) => [$id => true]) : (object) []) }} }">
+            <x-list-header id="branches-heading" :title="number_format($branches->total()).' '.Str::plural('branch', $branches->total())">
+                <x-list-search :action="route('branches.index')" name="branch_search" :value="$branchSearch" :keep="['tab' => 'branches']" placeholder="Search branches" />
+            </x-list-header>
 
             @if ($branches->isEmpty())
-                <p class="mt-4 text-steel">No branch matches "{{ $branchSearch }}". <a href="{{ route('branches.index', ['tab' => 'branches']) }}" class="font-medium text-board underline underline-offset-4">Show all</a></p>
+                <p class="mt-6">No branch matches "{{ $branchSearch }}". <a href="{{ route('branches.index', ['tab' => 'branches']) }}" class="font-medium text-board underline underline-offset-4 hover:text-ink">Show all branches</a></p>
             @else
                 <x-table class="mt-3" caption="Branches with their people, stock and where they sell"
                     :columns="['Branch', 'People' => 'right wide', 'In stock' => 'right', 'To reorder' => 'right', 'Stock value' => 'right wide', 'Sells on' => 'left wide']">
@@ -140,15 +133,13 @@
                     </p>
                 @endif
             @endif
-            <div class="mt-3">{{ $branches->links() }}</div>
+            {{ $branches->links() }}
         </x-panel>
         @endif
 
         @if ($tab === 'people')
-        <div class="space-y-3" x-data="{ adding: {{ $errors->getBag('newPerson')->any() ? 'true' : 'false' }} }"
-            @add-person.window="adding = true; $nextTick(() => document.getElementById('new_name').focus())">
         <x-panel aria-labelledby="people-heading" class="min-w-0">
-            <h2 id="people-heading" class="font-semibold">People <span class="font-normal text-steel">({{ number_format($people->total()) }})</span></h2>
+            <x-list-header id="people-heading" :title="number_format($people->total()).' '.Str::plural('person', $people->total())" />
             <p class="mt-1 text-sm text-steel">Staff only see and change stock at their own branch. Admins and managers can switch to any branch.</p>
 
             <form action="{{ route('branches.index') }}" method="GET" role="search" class="mt-3 flex flex-wrap items-end gap-2">
@@ -172,7 +163,7 @@
                     <label for="people-role" class="text-sm font-medium">Role</label>
                     <select id="people-role" name="role" class="{{ $select }} mt-1 block">
                         <option value="">All roles</option>
-                        @foreach (App\Http\Controllers\Users\UserController::ROLES as $value => $label)
+                        @foreach (App\Http\Controllers\Users\UserController::roles() as $value => $label)
                             <option value="{{ $value }}" @selected(($filters['role'] ?? null) === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
@@ -199,7 +190,7 @@
                             <label for="role-{{ $person->id }}" class="sr-only">Role for {{ $person->name }}</label>
                             <select id="role-{{ $person->id }}" name="role" form="{{ $form }}" class="{{ $select }} max-sm:w-full" @if ($bag->any()) aria-describedby="{{ $form }}-error" @endif>
                                 @if (! $person->getRoleNames()->first())<option value="" selected>No role</option>@endif
-                                @foreach (App\Http\Controllers\Users\UserController::ROLES as $value => $label)
+                                @foreach (App\Http\Controllers\Users\UserController::roles() as $value => $label)
                                     <option value="{{ $value }}" @selected($person->hasRole($value))>{{ $label }}</option>
                                 @endforeach
                             </select>
@@ -226,18 +217,17 @@
                     <tr class="border-t border-rule"><td colspan="4" class="py-4 text-steel">No one matches. <a href="{{ route('branches.index', ['tab' => 'people']) }}" class="font-medium text-board underline underline-offset-4">Show everyone</a></td></tr>
                 @endforelse
             </x-table>
-            <div class="mt-3">{{ $people->links() }}</div>
+            {{ $people->links() }}
         </x-panel>
 
-        {{-- Opened by "Add person" at the top; stays open when it comes back with an error. --}}
-        <x-panel aria-labelledby="new-person-heading" x-show="adding" x-cloak>
+        {{-- Opened by "Add person" at the top. --}}
+        <x-popout id="add-person" title="Add a person" :open="$errors->getBag('newPerson')->any()">
             <form action="{{ route('users.store') }}" method="POST" class="space-y-4">
-                <h2 id="new-person-heading" class="font-semibold">Add a person</h2>
                 @csrf
                 <div class="grid gap-4 sm:grid-cols-2">
-                    <x-product-field name="name" id="new_name" label="Name" bag="newPerson" required maxlength="255" autocomplete="off" />
+                    <x-product-field name="name" id="new_name" label="Name" bag="newPerson" required maxlength="255" autocomplete="off" autofocus />
                     <x-product-field name="email" id="new_email" label="Email" type="email" bag="newPerson" hint="They get an email here to set their password." required maxlength="255" autocomplete="off" />
-                    @foreach (['role' => ['Role', App\Http\Controllers\Users\UserController::ROLES], 'branch_id' => ['Branch', $allBranches->pluck('name', 'id')->all()]] as $field => [$label, $options])
+                    @foreach (['role' => ['Role', App\Http\Controllers\Users\UserController::roles()], 'branch_id' => ['Branch', $allBranches->pluck('name', 'id')->all()]] as $field => [$label, $options])
                         @php($error = $errors->getBag('newPerson')->first($field))
                         <div>
                             <label for="new_{{ $field }}" class="text-sm font-medium">{{ $label }}</label>
@@ -256,11 +246,10 @@
                 </div>
                 <div class="flex items-center gap-3">
                     <x-shop-button><x-icon name="plus" class="!h-4 !w-4" />Add person</x-shop-button>
-                    <button type="button" @click="adding = false" class="{{ $link }} text-ink">Cancel</button>
+                    <button type="button" data-dialog-close class="rounded-lg px-2 py-1.5 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">Cancel</button>
                 </div>
             </form>
-        </x-panel>
-        </div>
+        </x-popout>
         @endif
 
         @if ($tab === 'shopify')

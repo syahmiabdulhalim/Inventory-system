@@ -40,7 +40,7 @@ class PushStockToChannel implements ShouldQueue
     {
         $listing = ChannelListing::with('product', 'connection')->find($this->listingId);
         if ($listing && $listing->error === null) {
-            Alert::toRoles(['admin', 'manager'], "Stock not sent to {$listing->connection->label()}", "{$listing->product->name}: {$e->getMessage()}", route('channels.index'), 'critical');
+            Alert::toPermission('channels.view', "Stock not sent to {$listing->connection->label()}", "{$listing->product->name}: {$e->getMessage()}", route('channels.index'), 'critical');
         }
         $listing?->update(['error' => str($e->getMessage())->limit(250)->toString()]);
     }

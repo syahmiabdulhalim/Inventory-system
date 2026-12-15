@@ -45,28 +45,16 @@
         @endif
     </x-panel>
 
-    <nav aria-label="Lines" class="flex gap-1 overflow-x-auto border-b border-rule">
-        @foreach ($tabs as $key => $label)
-            <a href="{{ route('stock-takes.show', [$take, 'show' => $key]) }}" @if ($show === $key) aria-current="page" @endif
-                class="-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-board {{ $show === $key ? 'border-board text-board' : 'border-transparent text-steel hover:text-ink' }}">{{ $label }}</a>
-        @endforeach
-    </nav>
-
     <x-panel aria-labelledby="lines-heading">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="lines-heading" class="font-semibold">{{ number_format($lines->total()) }} {{ Str::plural('product', $lines->total()) }}</h2>
-            <form action="{{ route('stock-takes.show', $take) }}" method="GET" role="search" class="relative w-full sm:w-80">
-                <input type="hidden" name="show" value="{{ $show }}">
-                <button type="submit" aria-label="Find product" class="absolute inset-y-0 left-0 px-3 text-steel hover:text-ink"><x-icon name="search" class="!h-4 !w-4" /></button>
-                <input type="search" name="search" value="{{ $search }}" maxlength="100" autocomplete="off" aria-label="Find product" placeholder="Scan a barcode, or type a name or SKU"
-                    @if ($counting && ! $focusLine && (session('scan') || $search === '')) autofocus @endif
-                    class="w-full rounded-lg border-steel py-2 pl-9 text-sm placeholder:text-steel focus:border-board focus:ring-board">
-            </form>
-        </div>
+        <x-list-header id="lines-heading" :title="number_format($lines->total()).' '.Str::plural('product', $lines->total())">
+            <x-list-search :action="route('stock-takes.show', $take)" :value="$search" :keep="['show' => $show]" placeholder="Scan a barcode, or type a name or SKU" class="sm:!w-80"
+                :autofocus="$counting && ! $focusLine && (session('scan') || $search === '')" />
+            <x-filter-pills label="Lines" :options="collect($tabs)->mapWithKeys(fn ($label, $key) => [route('stock-takes.show', [$take, 'show' => $key]) => [$label, $show === $key]])->all()" />
+        </x-list-header>
         @error('counts')<p class="mt-2 text-sm font-medium text-reorder">{{ $message }}</p>@enderror
 
         @if ($lines->isEmpty())
-            <p class="mt-4 text-steel">
+            <p class="mt-6">
                 @if ($search !== '')
                     No product matches "{{ $search }}" here. <a href="{{ route('stock-takes.show', [$take, 'show' => 'all', 'search' => $search]) }}" class="font-medium text-board underline underline-offset-4">Look in All</a>
                 @elseif ($show === 'todo')
@@ -117,7 +105,7 @@
                     </div>
                 @endif
             </form>
-            <div class="mt-3">{{ $lines->links() }}</div>
+            {{ $lines->links() }}
         @endif
     </x-panel>
 </x-shop-layout>

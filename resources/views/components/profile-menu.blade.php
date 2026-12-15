@@ -21,7 +21,7 @@
         <ul class="mt-1">
             <li><a href="{{ route('profile.edit') }}" class="{{ $item }}"><x-icon name="user" class="!h-4 !w-4" />Profile</a></li>
             <li><a href="{{ route('notifications.index') }}" class="{{ $item }}"><x-icon name="bell" class="!h-4 !w-4" />Alerts</a></li>
-            @if ($user->hasRole('admin'))
+            @if ($user->can('settings.manage'))
                 <li><a href="{{ route('settings.show') }}" class="{{ $item }}"><x-icon name="gear" class="!h-4 !w-4" />Settings</a></li>
             @endif
             <li class="mt-1 border-t border-rule pt-1">

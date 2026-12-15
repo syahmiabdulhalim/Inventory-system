@@ -18,8 +18,9 @@ class ProductAccessTest extends TestCase
     public static function roles(): array
     {
         return [
+            // Products: change includes delete, so managers can delete (soft delete; the history stays).
             'admin' => ['admin', true, true],
-            'manager' => ['manager', true, false],
+            'manager' => ['manager', true, true],
             'staff' => ['staff', false, false],
             'no role' => [null, false, false],
         ];
@@ -37,6 +38,16 @@ class ProductAccessTest extends TestCase
 
         $data = ['name' => 'Pen', 'sku' => 'PEN-1', 'quantity' => 10, 'low_stock_threshold' => 5, 'price' => 2];
         $product = $this->makeProduct($data);
+
+        // Someone with no user type sees nothing.
+        if (! $role) {
+            $this->get(route('products.index'))->assertForbidden();
+            $this->get(route('products.show', $product))->assertForbidden();
+            $this->post(route('products.movements.store', $product), ['reason' => 'sold', 'amount' => 1])->assertForbidden();
+            $this->assertSame(10, $this->quantity($product));
+
+            return;
+        }
 
         $index = $this->get(route('products.index'))->assertOk()->assertSee('PEN-1');
         $canEdit ? $index->assertSee('Add product') : $index->assertDontSee('Add product');
@@ -85,7 +96,8 @@ class ProductAccessTest extends TestCase
 
     public function test_products_can_be_searched_and_filtered(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->seed(RoleSeeder::class);
+        $this->actingAs(User::factory()->create()->assignRole('staff'));
         $data = ['quantity' => 6, 'low_stock_threshold' => 5, 'price' => 2];
         $this->makeProduct(['name' => 'Apple', 'sku' => 'FRT-1'] + $data);
         $this->makeProduct(['name' => 'Zinc', 'sku' => 'MTL-1', 'quantity' => 5] + $data);

@@ -1,5 +1,5 @@
 <x-shop-layout title="Walmart">
-    @php($isAdmin = auth()->user()->hasRole('admin'))
+    @php($isAdmin = auth()->user()->can('channels.manage'))
     @php($num = fn ($n) => number_format($n))
 
     @if (! $enabled)

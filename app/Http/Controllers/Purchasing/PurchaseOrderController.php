@@ -110,8 +110,9 @@ class PurchaseOrderController extends Controller
         return view('purchase-orders.show', ['order' => $purchaseOrder]);
     }
 
-    public function edit(PurchaseOrder $purchaseOrder)
+    public function edit(Request $request, PurchaseOrder $purchaseOrder)
     {
+        $this->authorizeView($request, $purchaseOrder);
         $this->refuseUnlessEditable($purchaseOrder);
 
         return view('purchase-orders.form', $this->formData($purchaseOrder->load('lines'), $purchaseOrder->lines->map->only('product_id', 'quantity', 'unit_cost')));
@@ -119,6 +120,7 @@ class PurchaseOrderController extends Controller
 
     public function update(Request $request, PurchaseOrder $purchaseOrder)
     {
+        $this->authorizeView($request, $purchaseOrder);
         $this->refuseUnlessEditable($purchaseOrder);
         $validated = $this->validated($request, isNew: false);
 
@@ -134,6 +136,7 @@ class PurchaseOrderController extends Controller
     /** draft -> ordered, ordered/partial -> closed, draft/ordered -> cancelled. */
     public function status(Request $request, PurchaseOrder $purchaseOrder)
     {
+        $this->authorizeView($request, $purchaseOrder);
         $to = $request->validate(['to' => 'required|in:ordered,closed,cancelled'])['to'];
         $allowed = [
             'ordered' => $purchaseOrder->status === 'draft',
@@ -212,9 +215,10 @@ class PurchaseOrderController extends Controller
     }
 
     /** The morning job, now: drafts for what needs reordering. */
-    public function drafts(Reorder $reorder)
+    public function drafts(Request $request, Reorder $reorder)
     {
-        [$drafts, $noSupplier] = $reorder->draftOrders();
+        // People kept to their own branch draft for it only.
+        [$drafts, $noSupplier] = $reorder->draftOrders($request->user()->seesAllBranches() ? null : Branch::currentOrFail());
 
         return redirect()->route('purchase-orders.index')->with('status', match (true) {
             $drafts->isNotEmpty() => $drafts->count().' draft '.str('order')->plural($drafts->count()).' made. Check the amounts, then mark each as ordered.',
@@ -238,7 +242,8 @@ class PurchaseOrderController extends Controller
         $decimals = Settings::decimals();
         $validated = $request->validate([
             'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')->whereNull('deleted_at')],
-            'branch_id' => ['required', 'integer', Rule::exists('branches', 'id')],
+            'branch_id' => ['required', 'integer', Rule::exists('branches', 'id'),
+                ...($request->user()->seesAllBranches() ? [] : [Rule::in([Branch::currentOrFail()->id])])],
             'expected_on' => ['nullable', 'date', ...($isNew ? ['after_or_equal:today'] : [])],
             'note' => 'nullable|string|max:1000',
             'lines' => 'required|array|min:1|max:200',
@@ -264,7 +269,7 @@ class PurchaseOrderController extends Controller
             'order' => $order,
             'lines' => collect(old('lines', $lines->all()))->values(),
             'suppliers' => Supplier::orderBy('name')->get(['id', 'name']),
-            'branches' => Branch::orderBy('name')->get(['id', 'name']),
+            'branches' => auth()->user()->seesAllBranches() ? Branch::orderBy('name')->get(['id', 'name']) : collect([Branch::currentOrFail()]),
             'products' => Product::orderBy('name')->get(['id', 'name', 'sku', 'cost_price', 'supplier_id']),
         ];
     }

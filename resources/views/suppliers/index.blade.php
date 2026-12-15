@@ -1,6 +1,6 @@
 <x-shop-layout title="Suppliers">
     <x-slot:actions>
-        <x-shop-button :href="route('suppliers.create')"><x-icon name="plus" class="!h-4 !w-4" />Add supplier</x-shop-button>
+        <x-shop-button :href="route('suppliers.create')" data-popout-page="form"><x-icon name="plus" class="!h-4 !w-4" />Add supplier</x-shop-button>
     </x-slot:actions>
 
     @error('supplier')
@@ -8,19 +8,14 @@
     @enderror
 
     <x-panel aria-labelledby="suppliers-heading">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="suppliers-heading" class="font-semibold">{{ number_format($suppliers->total()) }} {{ Str::plural('supplier', $suppliers->total()) }}</h2>
-            <form action="{{ route('suppliers.index') }}" method="GET" role="search" class="relative w-full sm:w-72">
-                <button type="submit" aria-label="Search suppliers" class="absolute inset-y-0 left-0 px-3 text-steel hover:text-ink"><x-icon name="search" class="!h-4 !w-4" /></button>
-                <input type="search" name="search" value="{{ $search }}" maxlength="100" autocomplete="off" aria-label="Search suppliers" placeholder="Name, contact, phone or email"
-                    class="w-full rounded-lg border-steel py-2 pl-9 text-sm placeholder:text-steel focus:border-board focus:ring-board">
-            </form>
-        </div>
+        <x-list-header id="suppliers-heading" :title="number_format($suppliers->total()).' '.Str::plural('supplier', $suppliers->total())">
+            <x-list-search :action="route('suppliers.index')" :value="$search" placeholder="Name, contact, phone or email" />
+        </x-list-header>
 
         @if ($suppliers->isEmpty())
-            <p class="mt-4 text-steel">
+            <p class="mt-6">
                 @if ($search !== '')
-                    No supplier matches "{{ $search }}". <a href="{{ route('suppliers.index') }}" class="font-medium text-board underline underline-offset-4">Show all</a>
+                    No supplier matches "{{ $search }}". <a href="{{ route('suppliers.index') }}" class="font-medium text-board underline underline-offset-4 hover:text-ink">Show all suppliers</a>
                 @else
                     No suppliers yet. Add the people you buy from, then make purchase orders to them.
                 @endif
@@ -30,7 +25,7 @@
                 @foreach ($suppliers as $supplier)
                     <tr class="relative border-t border-rule align-middle hover:bg-mist focus-within:bg-mist">
                         <td class="py-3 pr-4">
-                            <a href="{{ route('suppliers.edit', $supplier) }}" class="font-medium outline-none after:absolute after:inset-0 focus-visible:underline">{{ $supplier->name }}</a>
+                            <a href="{{ route('suppliers.edit', $supplier) }}" data-popout-page class="font-medium outline-none after:absolute after:inset-0 focus-visible:underline">{{ $supplier->name }}</a>
                         </td>
                         <td class="py-3 pl-6 pr-4 text-steel max-sm:hidden">
                             {{ collect([$supplier->contact_name, $supplier->phone, $supplier->email])->filter()->implode(' · ') ?: '—' }}
@@ -46,7 +41,7 @@
                     </tr>
                 @endforeach
             </x-table>
-            <div class="mt-3">{{ $suppliers->links() }}</div>
+            {{ $suppliers->links() }}
         @endif
     </x-panel>
 </x-shop-layout>

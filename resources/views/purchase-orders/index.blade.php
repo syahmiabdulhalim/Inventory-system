@@ -1,4 +1,4 @@
-@php($canBuy = auth()->user()->hasAnyRole(['admin', 'manager']))
+@php($canBuy = auth()->user()->can('purchase_orders.manage'))
 <x-shop-layout title="Purchase orders">
     @if ($canBuy)
         <x-slot:actions>
@@ -10,30 +10,18 @@
         </x-slot:actions>
     @endif
 
-    <nav aria-label="Order status" class="flex gap-1 overflow-x-auto border-b border-rule">
-        @foreach ($tabs as $key => $label)
-            <a href="{{ route('purchase-orders.index', ['tab' => $key]) }}" @if ($tab === $key) aria-current="page" @endif
-                class="-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-board {{ $tab === $key ? 'border-board text-board' : 'border-transparent text-steel hover:text-ink' }}">{{ $label }}</a>
-        @endforeach
-    </nav>
-
     <x-panel aria-labelledby="orders-heading">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="orders-heading" class="font-semibold">{{ number_format($orders->total()) }} {{ Str::plural('order', $orders->total()) }}</h2>
-            <form action="{{ route('purchase-orders.index') }}" method="GET" role="search" class="relative w-full sm:w-72">
-                <input type="hidden" name="tab" value="{{ $tab }}">
-                <button type="submit" aria-label="Search orders" class="absolute inset-y-0 left-0 px-3 text-steel hover:text-ink"><x-icon name="search" class="!h-4 !w-4" /></button>
-                <input type="search" name="search" value="{{ $search }}" maxlength="100" autocomplete="off" aria-label="Search orders" placeholder="PO number or supplier"
-                    class="w-full rounded-lg border-steel py-2 pl-9 text-sm placeholder:text-steel focus:border-board focus:ring-board">
-            </form>
-        </div>
+        <x-list-header id="orders-heading" :title="number_format($orders->total()).' '.Str::plural('order', $orders->total())">
+            <x-list-search :action="route('purchase-orders.index')" :value="$search" :keep="['tab' => $tab]" placeholder="PO number or supplier" />
+            <x-filter-pills label="Order status" :options="collect($tabs)->mapWithKeys(fn ($label, $key) => [route('purchase-orders.index', ['tab' => $key]) => [$label, $tab === $key]])->all()" />
+        </x-list-header>
 
         @if ($orders->isEmpty())
-            <p class="mt-4 text-steel">
+            <p class="mt-6">
                 @if ($search !== '')
-                    No order matches "{{ $search }}".
+                    No order matches "{{ $search }}". <a href="{{ route('purchase-orders.index', ['tab' => $tab]) }}" class="font-medium text-board underline underline-offset-4 hover:text-ink">Show all orders</a>
                 @elseif ($tab === 'open')
-                    Nothing on order.@if ($canBuy) <a href="{{ route('purchase-orders.create', ['reorder' => 1]) }}" class="font-medium text-board underline underline-offset-4">Order what needs reordering</a>@endif
+                    Nothing on order.@if ($canBuy) <a href="{{ route('purchase-orders.create', ['reorder' => 1]) }}" class="font-medium text-board underline underline-offset-4 hover:text-ink">Order what needs reordering</a>@endif
                 @else
                     No orders here yet.
                 @endif
@@ -56,7 +44,7 @@
                     </tr>
                 @endforeach
             </x-table>
-            <div class="mt-3">{{ $orders->links() }}</div>
+            {{ $orders->links() }}
         @endif
     </x-panel>
 </x-shop-layout>

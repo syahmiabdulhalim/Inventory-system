@@ -60,7 +60,7 @@ class MorningReport
         $yesterday = today(config('app.shop_timezone'))->subDay()->toDateString();
         $orders = $this->late()->filter(fn ($order) => $order->expected_on->toDateString() === $yesterday);
         foreach ($orders as $order) {
-            Alert::toRoles(['admin', 'manager'], "{$order->number()} is late",
+            Alert::toPermission('purchase_orders.manage', "{$order->number()} is late",
                 "{$order->supplier->name} was due to deliver to {$order->branch->name} yesterday and it has not all arrived. Call them to check.",
                 route('purchase-orders.show', $order));
         }

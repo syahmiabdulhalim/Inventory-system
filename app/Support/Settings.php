@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  */
 class Settings
 {
-    public const MODULES = ['general' => 'General', 'stock' => 'Stock', 'products' => 'Products', 'reorder' => 'Reordering', 'alerts' => 'Alerts', 'marketplaces' => 'Marketplaces', 'backup' => 'Backup'];
+    public const MODULES = ['general' => 'General', 'stock' => 'Stock', 'products' => 'Products', 'reorder' => 'Reordering', 'alerts' => 'Alerts', 'roles' => 'User types', 'marketplaces' => 'Marketplaces', 'backup' => 'Backup'];
 
     /** Code => [symbol, decimals]. Prices are stored as typed; nothing is converted. */
     public const CURRENCIES = [

@@ -65,8 +65,10 @@ class Stock extends Model
             // Alert when stock first drops to the reorder point, and again when it runs out; not on every sale.
             $reachedReorder = $before > $stock->low_stock_threshold && $stock->quantity <= $stock->low_stock_threshold;
             if ($reachedReorder || ($before > 0 && $stock->quantity === 0)) {
-                $staffHere = Settings::get('alerts.notify_branch_staff') ? User::role('staff')->where('branch_id', $stock->branch_id)->get() : collect();
-                Notification::send(User::role(['admin', 'manager'])->get()->merge($staffHere), new LowStock($stock));
+                $ownBranchToo = Settings::get('alerts.notify_branch_staff');
+                $people = User::permission('products.view')->with('roles')->get()
+                    ->filter(fn (User $user) => $user->seesAllBranches() || ($ownBranchToo && $user->branch_id === $stock->branch_id));
+                Notification::send($people, new LowStock($stock));
             }
 
             // Walmart already counted its own order; sending ours back could undo a newer Walmart sale.

@@ -111,7 +111,7 @@ class BranchTest extends TestCase
         $this->assertSame($north->id, $staff->fresh()->branch_id);
         $this->put(route('users.update', $staff), ['role' => 'staff', 'branch_id' => 999])->assertSessionHasErrorsIn($bag, 'branch_id');
         $this->put(route('users.update', $staff), ['role' => 'staff', 'branch_id' => ''])
-            ->assertSessionHasErrorsIn($bag, ['branch_id' => 'Staff need a branch. Choose the branch they work at.']);
+            ->assertSessionHasErrorsIn($bag, ['branch_id' => 'This user type only sees its own branch. Choose the branch they work at.']);
         $this->put(route('users.update', $staff), ['role' => 'manager', 'branch_id' => ''])->assertSessionHasNoErrors();
         $this->assertTrue($staff->fresh()->hasRole('manager'));
         $this->assertNull($staff->fresh()->branch_id);
@@ -162,12 +162,12 @@ class BranchTest extends TestCase
         $this->get(route('branches.index'))->assertOk()
             ->assertSee('13 branches')->assertSee('branches_page=2', false)->assertDontSee('Add a person');
         $this->get(route('branches.index', ['tab' => 'people']))
-            ->assertSee('People <span class="font-normal text-steel">(17)</span>', false)->assertSee('people_page=2', false)
+            ->assertSee('17 people')->assertSee('people_page=2', false)
             ->assertDontSee('13 branches');
         $this->get(route('branches.index', ['branches_page' => 2]))->assertSee('Outlet 11');
 
-        $this->get(route('branches.index', ['branch' => $north->id]))->assertSee($ali->email)->assertSee('(1)</span>', false);
-        $this->get(route('branches.index', ['search' => 'ali staff']))->assertSee($ali->email)->assertSee('(1)</span>', false);
+        $this->get(route('branches.index', ['branch' => $north->id]))->assertSee($ali->email)->assertSee('1 person');
+        $this->get(route('branches.index', ['search' => 'ali staff']))->assertSee($ali->email)->assertSee('1 person');
         $this->get(route('branches.index', ['role' => 'admin']))->assertSee($this->admin->email)->assertDontSee($ali->email);
         $this->get(route('branches.index', ['branch' => 'none', 'role' => 'manager']))->assertSee('No one matches.');
         $this->get(route('branches.index', ['branch' => 9999]))->assertSessionHasErrors('branch');

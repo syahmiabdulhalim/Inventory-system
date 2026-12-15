@@ -97,9 +97,9 @@ class ReportController extends Controller
             'next' => $end->copy()->addDay()->isFuture() ? null : $end->copy()->addDay()->format('Y-m-d'),
             'branchChoice' => $branches->count() > 1 ? 'all' : (string) $branches->first()->id,
             'branchLabel' => $branches->count() > 1 ? 'All branches' : $branches->first()->name,
-            'branchOptions' => $request->user()->hasAnyRole(['admin', 'manager']) ? Branch::orderBy('name')->get() : null,
+            'branchOptions' => $request->user()->seesAllBranches() ? Branch::orderBy('name')->get() : null,
             'totals' => $this->totals($movements),
-            'showCost' => $request->user()->hasAnyRole(['admin', 'manager']),
+            'showCost' => $request->user()->can('costs.view'),
             'stockValue' => $stockValue,
             'trend' => $this->trend($movements, $period, $start, $tz),
             'products' => $products,
@@ -109,10 +109,10 @@ class ReportController extends Controller
         ];
     }
 
-    /** Admins and managers pick any branch or all of them; everyone else gets their own. */
+    /** People who see all branches pick any branch or all of them; everyone else gets their own. */
     private function branches(Request $request, ?string $choice): Collection
     {
-        if ($request->user()->hasAnyRole(['admin', 'manager'])) {
+        if ($request->user()->seesAllBranches()) {
             if ($choice === 'all') {
                 return Branch::orderBy('name')->get();
             }

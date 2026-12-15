@@ -2,15 +2,14 @@
 
 namespace Database\Seeders;
 
+use App\Support\Access;
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Role;
 
 class RoleSeeder extends Seeder
 {
+    /** Admin, manager and staff with their default permissions. */
     public function run(): void
     {
-        foreach (['admin', 'manager', 'staff'] as $role) {
-            Role::firstOrCreate(['name' => $role]);
-        }
+        Access::install();
     }
 }

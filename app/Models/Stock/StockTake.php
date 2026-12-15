@@ -23,10 +23,10 @@ class StockTake extends Model
         return 'ST-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
     }
 
-    /** Staff only their own branch's counts. */
+    /** People kept to their own branch see only its counts. */
     public function scopeVisibleTo(Builder $query, User $user): void
     {
-        $query->when(! $user->hasAnyRole(['admin', 'manager']), fn ($query) => $query->where('branch_id', $user->branch_id ?? 0));
+        $query->when(! $user->seesAllBranches(), fn ($query) => $query->where('branch_id', $user->branch_id ?? 0));
     }
 
     public function branch(): BelongsTo

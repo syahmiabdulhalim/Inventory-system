@@ -7,6 +7,9 @@
             @endforeach
         </nav>
 
+        @if ($module === 'roles')
+            @include('settings.roles')
+        @else
         <x-panel aria-labelledby="settings-heading">
             <h2 id="settings-heading" class="font-semibold">{{ App\Support\Settings::MODULES[$module] }}</h2>
             @if ($module === 'marketplaces')
@@ -56,6 +59,7 @@
                 <x-shop-button>Save {{ strtolower(App\Support\Settings::MODULES[$module]) }} settings</x-shop-button>
             </form>
         </x-panel>
+        @endif
 
         @if ($module === 'stock')
             @include('settings.stock-reasons')

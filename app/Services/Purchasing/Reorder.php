@@ -98,11 +98,11 @@ class Reorder
      *
      * @return array{0: Collection<int, PurchaseOrder>, 1: int} the new drafts, and how many products had no supplier
      */
-    public function draftOrders(): array
+    public function draftOrders(?Branch $only = null): array
     {
         $drafts = collect();
         $noSupplier = 0;
-        foreach (Branch::all() as $branch) {
+        foreach ($only ? [$only] : Branch::all() as $branch) {
             $onOrder = $this->onOrder($branch);
             $due = Product::atBranch($branch)->whereNotIn('products.id', $onOrder->keys())
                 ->whereColumn('stocks.quantity', '<=', 'stocks.low_stock_threshold')->get();
@@ -128,7 +128,7 @@ class Reorder
         }
 
         if ($drafts->isNotEmpty() || $noSupplier) {
-            Alert::toRoles(['admin', 'manager'],
+            Alert::toPermission('purchase_orders.manage',
                 $drafts->count().' draft '.str('order')->plural($drafts->count()).' ready',
                 trim(($drafts->isNotEmpty() ? 'Check the amounts and send them. ' : '').($noSupplier ? $noSupplier.' '.str('product')->plural($noSupplier).' to reorder '.($noSupplier === 1 ? 'has' : 'have').' no supplier set.' : '')),
                 route('purchase-orders.index'), 'info');

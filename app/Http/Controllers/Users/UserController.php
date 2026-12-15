@@ -10,11 +10,16 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 
-/** Admins add people and choose their role and branch. There is no public sign-up. */
+/** People with "Branches and people: change" add people and choose their user type and branch. There is no public sign-up. */
 class UserController extends Controller
 {
-    public const ROLES = ['admin' => 'Admin', 'manager' => 'Manager', 'staff' => 'Staff'];
+    /** name => label, for every user type. */
+    public static function roles(): array
+    {
+        return Role::orderBy('id')->pluck('name')->mapWithKeys(fn ($name) => [$name => ucfirst($name)])->all();
+    }
 
     public function store(Request $request)
     {
@@ -61,14 +66,24 @@ class UserController extends Controller
     private function roleRules(Request $request): array
     {
         return [
-            'role' => ['required', Rule::in(array_keys(self::ROLES))],
-            // Staff only ever see one branch, so they must have one.
-            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id'), Rule::requiredIf($request->input('role') === 'staff')],
+            'role' => ['required', Rule::in(array_keys(self::roles())), function ($attribute, $value, $fail) use ($request) {
+                // Nobody hands out more than they have: someone who can add people can't make themselves an admin through a friend.
+                $type = Role::where('name', $value)->first();
+                $actor = $request->user();
+                if ($type && ! $actor->hasRole('admin')
+                    && ($type->name === 'admin' || $type->permissions->pluck('name')->diff($actor->getAllPermissions()->pluck('name'))->isNotEmpty()
+                        || ($type->branch_scope === 'all' && ! $actor->seesAllBranches()))) {
+                    $fail('You can\'t give a user type that can do more than yours.');
+                }
+            }],
+            // People kept to their own branch must have one.
+            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id'),
+                Rule::requiredIf(fn () => Role::where('name', $request->input('role'))->value('branch_scope') === 'own')],
         ];
     }
 
     private function roleMessages(): array
     {
-        return ['branch_id.required' => 'Staff need a branch. Choose the branch they work at.'];
+        return ['branch_id.required' => 'This user type only sees its own branch. Choose the branch they work at.'];
     }
 }

@@ -40,7 +40,7 @@ class PushStockToWalmart implements ShouldQueue
         // Shown on the Walmart page so someone can act on it.
         $stock = Stock::with('product')->find($this->stockId);
         if ($stock && $stock->walmart_error === null) {
-            Alert::toRoles(['admin', 'manager'], 'Stock not sent to Walmart', "{$stock->product->name}: {$e->getMessage()}", route('walmart.index'), 'critical');
+            Alert::toPermission('channels.view', 'Stock not sent to Walmart', "{$stock->product->name}: {$e->getMessage()}", route('walmart.index'), 'critical');
         }
         $stock?->forceFill(['walmart_error' => str($e->getMessage())->limit(250)->toString()])->save();
     }

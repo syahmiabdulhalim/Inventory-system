@@ -1,5 +1,6 @@
 @php
-    $canBuy = auth()->user()->hasAnyRole(['admin', 'manager']);
+    $canBuy = auth()->user()->can('purchase_orders.manage');
+    $canReceive = auth()->user()->can('stock.manage');
     $anyArrived = $order->lines->sum('received') > 0;
     $editable = $canBuy && in_array($order->status, ['draft', 'ordered']) && ! $anyArrived;
     $money = fn ($n) => App\Support\Settings::money($n);
@@ -60,7 +61,7 @@
         @endif
     </x-panel>
 
-    @if ($order->isOpen())
+    @if ($order->isOpen() && $canReceive)
         {{-- Receiving: type what came in the box. "Everything arrived" fills the rest in. --}}
         <x-panel aria-labelledby="receive-heading">
             <form action="{{ route('purchase-orders.receive', $order) }}" method="POST" x-data>

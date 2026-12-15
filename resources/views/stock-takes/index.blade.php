@@ -1,23 +1,26 @@
-@php($canStart = auth()->user()->hasAnyRole(['admin', 'manager']))
+@php($canStart = auth()->user()->can('stock_takes.manage'))
 <x-shop-layout title="Stock take">
     @if ($canStart)
-        <x-panel aria-labelledby="start-heading">
-            <h2 id="start-heading" class="font-semibold">Count {{ $branch->name }}</h2>
-            <p class="mt-1 text-sm text-steel">Every product gets a line. People count what is on the shelf without seeing the system's number; you check the differences before anything changes.</p>
-            <form action="{{ route('stock-takes.store') }}" method="POST" class="mt-3 flex flex-wrap items-end gap-3">
+        <x-slot:actions>
+            <x-shop-button type="button" data-dialog="start-count"><x-icon name="plus" class="!h-4 !w-4" />Start counting</x-shop-button>
+        </x-slot:actions>
+        <x-popout id="start-count" title="Count {{ $branch->name }}" :open="$errors->has('note')">
+            <p class="text-sm text-steel">Every product gets a line. People count what is on the shelf without seeing the system's number; you check the differences before anything changes.</p>
+            <form action="{{ route('stock-takes.store') }}" method="POST" class="mt-4 space-y-4">
                 @csrf
-                <div class="min-w-[14rem] flex-1">
-                    <x-product-field name="note" label="Note (optional)" maxlength="255" hint="Like &quot;End of month&quot; or &quot;Front shelves&quot;." />
+                <x-product-field name="note" label="Note (optional)" maxlength="255" hint="Like &quot;End of month&quot; or &quot;Front shelves&quot;." autocomplete="off" autofocus />
+                <div class="flex items-center gap-3">
+                    <x-shop-button>Start counting</x-shop-button>
+                    <button type="button" data-dialog-close class="rounded-lg px-2 py-1.5 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">Cancel</button>
                 </div>
-                <x-shop-button>Start counting</x-shop-button>
             </form>
-        </x-panel>
+        </x-popout>
     @endif
 
     <x-panel aria-labelledby="takes-heading">
-        <h2 id="takes-heading" class="font-semibold">{{ number_format($takes->total()) }} {{ Str::plural('count', $takes->total()) }}</h2>
+        <x-list-header id="takes-heading" :title="number_format($takes->total()).' '.Str::plural('count', $takes->total())" />
         @if ($takes->isEmpty())
-            <p class="mt-3 text-steel">No counts yet.{{ $canStart ? '' : ' A manager starts one; then you can count here.' }}</p>
+            <p class="mt-6">No counts yet.{{ $canStart ? '' : ' A manager starts one; then you can count here.' }}</p>
         @else
             <x-table class="mt-3" caption="Stock takes" :columns="['Count', 'Status', 'Counted' => 'right', 'Differences' => 'right wide', 'Branch' => 'left wide', 'Started' => 'left wide']">
                 @foreach ($takes as $take)
@@ -36,7 +39,7 @@
                     </tr>
                 @endforeach
             </x-table>
-            <div class="mt-3">{{ $takes->links() }}</div>
+            {{ $takes->links() }}
         @endif
     </x-panel>
 </x-shop-layout>

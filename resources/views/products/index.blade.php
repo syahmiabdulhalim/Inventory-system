@@ -1,38 +1,31 @@
 @php
-    $canEdit = auth()->user()->hasAnyRole(['admin', 'manager']);
+    $canEdit = auth()->user()->can('products.manage');
     $narrowed = $search !== '' || $reorderOnly;
 @endphp
 
 <x-shop-layout title="Products">
     @if ($canEdit)
         <x-slot:actions>
-            <x-shop-button :href="route('products.create')"><x-icon name="plus" class="!h-4 !w-4" />Add product</x-shop-button>
+            <x-shop-button :href="route('products.create')" data-popout-page="form"><x-icon name="plus" class="!h-4 !w-4" />Add product</x-shop-button>
         </x-slot:actions>
     @endif
 
     <x-panel aria-labelledby="list-heading">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="list-heading" class="flex flex-wrap items-center gap-3 font-semibold">{{ number_format($products->total()) }} {{ Str::plural('product', $products->total()) }}{{ $reorderOnly ? ' to reorder' : '' }}
-                @if ($reorderOnly && $canEdit && $products->total())
+        <x-list-header id="list-heading" :title="number_format($products->total()).' '.Str::plural('product', $products->total()).($reorderOnly ? ' to reorder' : '')">
+            @if ($reorderOnly && $canEdit && $products->total())
+                <x-slot:after>
                     <a href="{{ route('purchase-orders.create', ['reorder' => 1]) }}" class="inline-flex items-center gap-1.5 rounded-lg border border-board px-2.5 py-1 text-sm font-medium text-board hover:bg-board hover:text-white"><x-icon name="truck" class="!h-4 !w-4" />Order these</a>
-                @endif
-            </h2>
-            <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-                <form action="{{ route('products.index') }}" method="GET" role="search" class="relative w-full sm:w-72" data-scan-form>
-                    @if ($reorderOnly)<input type="hidden" name="reorder" value="1">@endif
-                    <button type="submit" aria-label="Search" class="absolute inset-y-0 left-0 px-3 text-steel hover:text-ink"><x-icon name="search" class="!h-4 !w-4" /></button>
-                    {{-- Focused on load so a scanner can be used straight away. --}}
-                    <input type="search" name="search" value="{{ $search }}" maxlength="255" autofocus autocomplete="off" aria-label="Search or scan a barcode" placeholder="Search or scan a barcode" class="w-full rounded-lg border-steel py-2 pl-9 pr-11 text-sm placeholder:text-steel focus:border-board focus:ring-board">
-                    <button type="button" hidden data-scan-camera aria-label="Scan with camera" class="absolute inset-y-0 right-0 px-3 text-steel hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-board"><x-icon name="camera" class="!h-4 !w-4" /></button>
-                </form>
-                <div class="flex rounded-lg bg-mist p-1 text-sm font-medium">
-                    @foreach ([['All', false], ['To reorder', true]] as [$label, $value])
-                        <a href="{{ route('products.index', array_filter(['search' => $search, 'reorder' => $value ? 1 : null])) }}" @if ($reorderOnly === $value) aria-current="true" @endif
-                            class="rounded-md px-3 py-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-board {{ $reorderOnly === $value ? 'bg-white shadow-sm ring-1 ring-rule' : 'text-steel hover:text-ink' }}">{{ $label }}</a>
-                    @endforeach
-                </div>
-            </div>
-        </div>
+                </x-slot:after>
+            @endif
+            {{-- Focused on load so a scanner can be used straight away. --}}
+            <x-list-search :action="route('products.index')" :value="$search" :keep="['reorder' => $reorderOnly ? 1 : null]" placeholder="Search or scan a barcode" :maxlength="255" autofocus data-scan-form>
+                <button type="button" hidden data-scan-camera aria-label="Scan with camera" class="absolute inset-y-0 right-0 px-3 text-steel hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-board"><x-icon name="camera" class="!h-4 !w-4" /></button>
+            </x-list-search>
+            <x-filter-pills :options="[
+                route('products.index', array_filter(['search' => $search])) => ['All', ! $reorderOnly],
+                route('products.index', array_filter(['search' => $search, 'reorder' => 1])) => ['To reorder', $reorderOnly],
+            ]" />
+        </x-list-header>
 
         @if ($products->isNotEmpty())
             <x-table class="mt-3" caption="Products at {{ $branch->name }}"
@@ -45,7 +38,7 @@
                                 <x-product-photo :product="$product" class="h-10 w-10 shrink-0" />
                                 <div class="min-w-0">
                                     {{-- The whole row opens the product. --}}
-                                    <a href="{{ route('products.show', $product) }}" class="font-medium outline-none after:absolute after:inset-0 focus-visible:underline">{{ $product->name }}</a>
+                                    <a href="{{ route('products.show', $product) }}" data-popout-page="view" class="font-medium outline-none after:absolute after:inset-0 focus-visible:underline">{{ $product->name }}</a>
                                     <p class="break-all text-steel">SKU {{ $product->sku }}</p>
                                 </div>
                             </div>

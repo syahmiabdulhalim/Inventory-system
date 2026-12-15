@@ -75,7 +75,7 @@ class StockMovementTest extends TestCase
         $product = $this->product();
         $this->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect('/');
 
-        $this->actingAs(User::factory()->create())->get(route('products.show', $product))
+        $this->actingAs(User::factory()->create()->assignRole('staff'))->get(route('products.show', $product))
             ->assertOk()->assertSee('Deleted user')->assertDontSee('Aina');
     }
 

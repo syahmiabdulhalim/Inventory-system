@@ -13,10 +13,10 @@ class Alert extends Notification
 
     public function __construct(public string $title, public string $body, public string $url, public string $level = 'warning') {}
 
-    /** Sends to everyone with one of these roles. */
-    public static function toRoles(array $roles, string $title, string $body, string $url, string $level = 'warning'): void
+    /** Sends to everyone whose user type has this permission, like "purchase_orders.manage". */
+    public static function toPermission(string $permission, string $title, string $body, string $url, string $level = 'warning'): void
     {
-        Notifier::send(User::role($roles)->get(), new self($title, $body, $url, $level));
+        Notifier::send(User::permission($permission)->get(), new self($title, $body, $url, $level));
     }
 
     public function via(object $notifiable): array

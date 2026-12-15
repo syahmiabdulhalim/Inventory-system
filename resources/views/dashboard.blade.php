@@ -1,6 +1,9 @@
 <x-shop-layout title="Dashboard">
     <x-shortcuts :reorder-count="$reorderCount" />
 
+    {{-- Stock and sales here come from products; without them, the shortcuts are the whole page. --}}
+    @can('products.view')
+
     <x-panel aria-labelledby="overview-heading">
         <h2 id="overview-heading" class="font-semibold">Stock overview, {{ $branch->name }}</h2>
         <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 xl:grid-cols-4">
@@ -95,4 +98,5 @@
             </ul>
         </x-panel>
     </div>
+    @endcan
 </x-shop-layout>

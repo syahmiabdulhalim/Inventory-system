@@ -7,6 +7,55 @@ document.documentElement.dataset.build = 'SBX-F961A11C1626';
 
 Alpine.start();
 
+// Pop-out forms (x-popout): a button with data-dialog="id" opens one; data-dialog-close closes it.
+// One that came back with an error opens again, so the message and what was typed are in view.
+// No close on a backdrop click: a stray click would throw away what was typed.
+document.addEventListener('click', (event) => {
+    const opener = event.target.closest('[data-dialog]');
+    if (opener) document.getElementById(opener.dataset.dialog)?.showModal();
+    event.target.closest('[data-dialog-close]')?.closest('dialog')?.close();
+});
+document.querySelectorAll('dialog[data-popout][data-open]').forEach((dialog) => dialog.showModal());
+
+// Add, view and edit pages (links with data-popout-page) open over the list instead of leaving it.
+// The link stays a real page: middle-click, no JavaScript, or a save that fails (the server shows the full page with the errors).
+const pagePopout = document.getElementById('page-popout');
+pagePopout?.addEventListener('close', () => window.history.replaceState(null, '', pagePopout.dataset.listUrl));
+document.addEventListener('click', async (event) => {
+    // Inside the pop-out, a link back to the list (like Cancel) just closes it.
+    const listLink = pagePopout?.open && event.target.closest('#page-popout a[href]');
+    if (listLink && listLink.href === pagePopout.dataset.listUrl.split(/[?#]/)[0]) {
+        event.preventDefault();
+        pagePopout.close();
+        return;
+    }
+    const link = event.target.closest('a[data-popout-page]');
+    if (!link || !pagePopout || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const response = await fetch(link.href, { headers: { Accept: 'text/html' } }).catch(() => null);
+    const page = response?.ok && !response.redirected ? new DOMParser().parseFromString(await response.text(), 'text/html') : null;
+    const body = page?.querySelector('[data-page-body]');
+    if (!body) {
+        window.location.href = link.href; // let the page itself say what went wrong
+        return;
+    }
+    pagePopout.querySelector('[data-popout-title]').textContent = page.querySelector('[data-page-title]')?.textContent ?? '';
+    pagePopout.querySelector('[data-popout-actions]').replaceChildren(...(page.querySelector('[data-page-actions]')?.childNodes ?? []));
+    pagePopout.querySelector('[data-popout-body]').replaceChildren(...body.childNodes); // Alpine starts the new parts by itself
+    if (!pagePopout.open) {
+        pagePopout.dataset.listUrl = window.location.href;
+        pagePopout.showModal();
+    }
+    // The address is the open page's, so a save that fails comes back to that page (with its errors), not to the list.
+    window.history.replaceState(null, '', link.href);
+    pagePopout.dataset.size = link.dataset.popoutPage; // "form" is narrower, the width of a form
+    pagePopout.scrollTop = 0;
+    // A form goes to its first field; a page to look at (data-popout-page="view") keeps the focus on the pop-out, so no phone keyboard pops up.
+    const field = link.dataset.popoutPage === 'view' ? null
+        : pagePopout.querySelector('[data-popout-body] [autofocus], [data-popout-body] input:not([type="hidden"]), [data-popout-body] select, [data-popout-body] textarea');
+    (field ?? pagePopout.querySelector('[data-popout-title]')).focus();
+});
+
 // One click, one save: a second click while the page is sending would record the change twice.
 document.addEventListener('submit', (event) => {
     if (event.defaultPrevented) return; // e.g. the user said no to a confirm() box

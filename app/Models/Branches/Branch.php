@@ -47,7 +47,7 @@ class Branch extends Model
     {
         $user = auth()->user();
 
-        if (! $user->hasAnyRole(['admin', 'manager'])) {
+        if (! $user->seesAllBranches()) {
             // With only one branch there is nobody to keep apart, so new sign-ups can start straight away.
             return $user->branch ?? (static::count() === 1 ? static::first() : null);
         }

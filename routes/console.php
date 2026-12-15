@@ -96,7 +96,7 @@ Artisan::command('channels:sync', function (ChannelSync $sync) {
             $error = str($e->getMessage())->limit(250)->toString();
             // Alert once per new error, not every 15 minutes while it lasts.
             if ($connection->last_error !== $error) {
-                Alert::toRoles(['admin'], "{$connection->label()} sync failed", $error, route('channels.index'), 'critical');
+                Alert::toPermission('channels.manage', "{$connection->label()} sync failed", $error, route('channels.index'), 'critical');
             }
             $connection->update(['last_error' => $error]);
             $this->error("{$connection->label()}: {$e->getMessage()}");
@@ -122,7 +122,8 @@ Schedule::command('inventory:reorder')->dailyAt('06:00')->timezone(config('app.s
 Artisan::command('inventory:morning', function (MorningReport $report) {
     $this->info('Orders that became late: '.$report->alertNewlyLate());
     if (Settings::get('alerts.morning_summary')) {
-        $people = User::role(['admin', 'manager'])->get();
+        // People who see every branch and its sales.
+        $people = User::permission('reports.view')->with('roles')->get()->filter->seesAllBranches();
         Notification::send($people, new MorningSummary($report->summary()));
         $this->info('Summary sent to '.$people->count().' '.str('person')->plural($people->count()).'.');
     }

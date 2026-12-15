@@ -1,8 +1,8 @@
 <x-shop-layout :title="$product->name">
     <x-slot:actions>
-        @hasanyrole('admin|manager')
-            <x-shop-button :href="route('products.edit', $product)">Edit product</x-shop-button>
-        @endhasanyrole
+        @can('products.manage')
+            <x-shop-button :href="route('products.edit', $product)" data-popout-page="form">Edit product</x-shop-button>
+        @endcan
     </x-slot:actions>
 
     <x-panel aria-label="Stock">
@@ -10,7 +10,7 @@
             <x-product-photo :product="$product" class="h-44 w-full !bg-mist sm:w-44 {{ $product->photo ? '' : '!hidden sm:!flex' }}" />
             <div class="flex min-w-0 flex-1 flex-col items-start">
                 <x-stock-status :product="$product" />
-                <p class="mt-3 break-words text-steel">SKU {{ $product->sku }}{{ $product->barcode ? ', barcode '.$product->barcode : '' }}, {{ App\Support\Settings::money($product->price) }}@if ($product->cost_price !== null && auth()->user()->hasAnyRole(['admin', 'manager'])), cost {{ App\Support\Settings::money($product->cost_price) }}@endif</p>
+                <p class="mt-3 break-words text-steel">SKU {{ $product->sku }}{{ $product->barcode ? ', barcode '.$product->barcode : '' }}, {{ App\Support\Settings::money($product->price) }}@if ($product->cost_price !== null && auth()->user()->can('costs.view')), cost {{ App\Support\Settings::money($product->cost_price) }}@endif</p>
                 @if ($product->description)
                     <p class="mt-1 max-w-prose break-words">{{ $product->description }}</p>
                 @endif
@@ -31,7 +31,7 @@
     </x-panel>
 
     <div class="grid items-start gap-3 md:grid-cols-2">
-        @hasanyrole('admin|manager|staff')
+        @can('stock.manage')
             {{-- On phones the panels join the page grid so History can come before label printing. --}}
             <div class="max-md:contents md:space-y-3">
                 <x-panel aria-labelledby="record-heading">
@@ -118,7 +118,7 @@
                     </form>
                 </x-panel>
             </div>
-        @endhasanyrole
+        @endcan
 
         <x-panel aria-labelledby="history-heading">
             <h2 id="history-heading" class="font-semibold">History</h2>

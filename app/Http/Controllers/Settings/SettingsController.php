@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Support\Settings;
 use Illuminate\Http\Request;
+use Spatie\Permission\Models\Role;
 
 /** One tab per module; admins only. */
 class SettingsController extends Controller
@@ -14,6 +15,7 @@ class SettingsController extends Controller
         return view('settings.show', [
             'module' => $module,
             'fields' => collect(Settings::definitions())->where('module', $module),
+            'roles' => $module === 'roles' ? Role::with('permissions')->withCount('users')->orderBy('id')->get() : null,
         ]);
     }
 

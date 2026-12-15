@@ -20,6 +20,12 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, HasRoles;
 
+    /** False when their user type keeps them to their own branch. */
+    public function seesAllBranches(): bool
+    {
+        return $this->hasRole('admin') || $this->roles->contains('branch_scope', 'all');
+    }
+
     /** The branch this person works at. */
     public function branch(): BelongsTo
     {

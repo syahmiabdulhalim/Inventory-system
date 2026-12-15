@@ -2,21 +2,19 @@
 
 @php
     $user = auth()->user();
-    $managerUp = $user->hasAnyRole(['admin', 'manager']);
-    $admin = $user->hasRole('admin');
-    // [route, query, icon, label, what it is for, shown to]. Each person only sees what their role can open.
+    // [route, query, icon, label, what it is for, shown to]. Each person only sees what their user type can open.
     $shortcuts = collect([
-        ['products.index', [], 'camera', 'Find or scan', 'Open a product to record stock', true],
-        ['products.create', [], 'plus', 'Add product', 'New item with its SKU and price', $managerUp],
-        ['products.index', ['reorder' => 1], 'alert', 'To reorder', $reorderCount ? number_format($reorderCount).' at or below reorder point' : 'Nothing to reorder', true],
-        ['reports.index', [], 'chart', 'Reports', 'Sales, profit and stock moves', true],
-        ['stock-takes.index', [], 'clipboard', 'Stock take', 'Count the shelves, fix the differences', $user->hasAnyRole(['admin', 'manager', 'staff'])],
-        ['purchase-orders.index', [], 'truck', 'Purchase orders', 'Order from suppliers and receive deliveries', $user->hasAnyRole(['admin', 'manager', 'staff'])],
-        ['suppliers.index', [], 'user', 'Suppliers', 'Who you buy from', $managerUp],
-        ['channels.index', [], 'cart', 'Marketplaces', 'Shopee, Lazada and TikTok Shop', $managerUp],
-        ['walmart.index', [], 'globe', 'Walmart', 'Walmart stock and orders', $managerUp],
-        ['branches.index', [], 'store', 'Branches and people', 'Branches, roles and new staff', $admin],
-        ['settings.show', [], 'gear', 'Settings', 'Currency, stock rules, alerts and keys', $admin],
+        ['products.index', [], 'camera', 'Find or scan', 'Open a product to record stock', $user->can('products.view')],
+        ['products.create', [], 'plus', 'Add product', 'New item with its SKU and price', $user->can('products.manage')],
+        ['products.index', ['reorder' => 1], 'alert', 'To reorder', $reorderCount ? number_format($reorderCount).' at or below reorder point' : 'Nothing to reorder', $user->can('products.view')],
+        ['reports.index', [], 'chart', 'Reports', 'Sales, profit and stock moves', $user->can('reports.view')],
+        ['stock-takes.index', [], 'clipboard', 'Stock take', 'Count the shelves, fix the differences', $user->can('stock_takes.view')],
+        ['purchase-orders.index', [], 'truck', 'Purchase orders', 'Order from suppliers and receive deliveries', $user->can('purchase_orders.view')],
+        ['suppliers.index', [], 'user', 'Suppliers', 'Who you buy from', $user->can('suppliers.view')],
+        ['channels.index', [], 'cart', 'Marketplaces', 'Shopee, Lazada and TikTok Shop', $user->can('channels.view')],
+        ['walmart.index', [], 'globe', 'Walmart', 'Walmart stock and orders', $user->can('channels.view')],
+        ['branches.index', [], 'store', 'Branches and people', 'Branches, user types and new people', $user->can('branches.view')],
+        ['settings.show', [], 'gear', 'Settings', 'Currency, stock rules, user types and keys', $user->can('settings.manage')],
     ])->filter(fn ($s) => $s[5]);
 @endphp
 

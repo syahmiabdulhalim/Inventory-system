@@ -87,7 +87,7 @@ class WalmartSync
     private function problem(WalmartOrderLine $line, string $problem): void
     {
         if ($line->problem === null) {
-            Alert::toRoles(['admin', 'manager'], 'Walmart order not counted', $problem, route('walmart.index'));
+            Alert::toPermission('channels.view', 'Walmart order not counted', $problem, route('walmart.index'));
         }
         $line->update(['problem' => $problem]);
     }

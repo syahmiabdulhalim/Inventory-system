@@ -89,7 +89,7 @@ class ChannelSync
     private function problem(ChannelOrderLine $line, string $problem, ChannelConnection $connection): void
     {
         if ($line->problem === null) {
-            Alert::toRoles(['admin', 'manager'], $connection->label().' order not counted', $problem, route('channels.index'));
+            Alert::toPermission('channels.view', $connection->label().' order not counted', $problem, route('channels.index'));
         }
         $line->update(['problem' => $problem]);
     }

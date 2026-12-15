@@ -2,17 +2,15 @@
 
 @php
     $user = auth()->user();
-    // The nav bar, in groups. Each person only sees what their role can open.
-    $sections = array_filter([
-        'Inventory' => ['dashboard' => ['Dashboard', 'home'], 'products.index' => ['Products', 'box'], 'stock-takes.index' => ['Stock take', 'clipboard'], 'reports.index' => ['Reports', 'chart']],
-        'Purchasing' => $user->hasAnyRole(['admin', 'manager', 'staff'])
-            ? ['purchase-orders.index' => ['Purchase orders', 'truck']] + ($user->hasAnyRole(['admin', 'manager']) ? ['suppliers.index' => ['Suppliers', 'user']] : [])
-            : [],
-        'Sales channels' => $user->hasAnyRole(['admin', 'manager']) ? ['channels.index' => ['Marketplaces', 'cart'], 'walmart.index' => ['Walmart', 'globe']] : [],
-        'Admin' => $user->hasRole('admin') ? ['branches.index' => ['Branches', 'store'], 'settings.show' => ['Settings', 'gear']] : [],
-    ]);
+    // The nav bar, in groups: [route => [label, icon, permission]]. Each person only sees what their user type can open.
+    $sections = collect([
+        'Inventory' => ['dashboard' => ['Dashboard', 'home', null], 'products.index' => ['Products', 'box', 'products.view'], 'stock-takes.index' => ['Stock take', 'clipboard', 'stock_takes.view'], 'reports.index' => ['Reports', 'chart', 'reports.view']],
+        'Purchasing' => ['purchase-orders.index' => ['Purchase orders', 'truck', 'purchase_orders.view'], 'suppliers.index' => ['Suppliers', 'user', 'suppliers.view']],
+        'Sales channels' => ['channels.index' => ['Marketplaces', 'cart', 'channels.view'], 'walmart.index' => ['Walmart', 'globe', 'channels.view']],
+        'Admin' => ['branches.index' => ['Branches', 'store', 'branches.view'], 'settings.show' => ['Settings', 'gear', 'settings.manage']],
+    ])->map(fn ($links) => array_filter($links, fn ($link) => $link[2] === null || $user->can($link[2])))->filter()->all();
     $branch = App\Models\Branches\Branch::current();
-    $canSwitch = $user->hasAnyRole(['admin', 'manager']);
+    $canSwitch = $user->seesAllBranches();
     // Breeze's profile pages flash codes, not sentences.
     $status = [
         'profile-updated' => 'Profile saved.',
@@ -57,11 +55,13 @@
         <p class="min-w-0 truncate text-sm font-medium sm:hidden"><span class="sr-only">Branch: </span>{{ $branch->name ?? 'No branch yet' }}</p>
         {{-- Search or scan from anywhere: an exact SKU or barcode opens the product. --}}
         @php($pageHasSearch = request()->routeIs('products.index'))
+        @can('products.view')
         <form action="{{ route('products.index') }}" method="GET" role="search" @class(['relative hidden max-w-md flex-1', 'md:block' => ! $pageHasSearch])>
             <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 !h-4 !w-4 -translate-y-1/2 text-steel" />
             <input type="search" name="search" maxlength="255" autocomplete="off" aria-label="Search products or scan a barcode" placeholder="Search products or scan a barcode"
                 class="w-full rounded-lg border-rule bg-mist py-2 pl-9 text-sm placeholder:text-steel focus:border-board focus:bg-white focus:ring-board">
         </form>
+        @endcan
         <div class="ml-auto flex items-center gap-1 sm:gap-2">
             @if ($canSwitch)
                 <form action="{{ route('branch.switch') }}" method="POST" class="hidden items-center gap-1 sm:flex" x-data>
@@ -79,7 +79,7 @@
                 <p class="hidden items-center gap-1.5 text-sm sm:flex"><x-icon name="store" class="!h-4 !w-4 text-steel" /><span class="sr-only">Branch:</span> {{ $branch->name ?? 'No branch yet' }}</p>
             @endif
             <span class="hidden h-6 w-px bg-rule sm:block" aria-hidden="true"></span>
-            @unless ($pageHasSearch)
+            @unless ($pageHasSearch || ! $user->can('products.view'))
                 <a href="{{ route('products.index') }}" class="rounded-lg p-2 text-steel hover:bg-mist hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-board md:hidden">
                     <x-icon name="search" /><span class="sr-only">Search products or scan a barcode</span>
                 </a>
@@ -142,18 +142,34 @@
 
     <main id="content" class="min-w-0 space-y-3 p-3 lg:pl-0">
         <div class="flex min-h-11 flex-wrap items-center justify-between gap-3 px-1 py-1">
-            <h1 class="min-w-0 break-words text-xl font-semibold">{{ $title }}</h1>
+            <h1 data-page-title class="min-w-0 break-words text-xl font-semibold">{{ $title }}</h1>
             @if ($actions)
-                <div class="flex flex-wrap items-center gap-3">{{ $actions }}</div>
+                <div data-page-actions class="flex flex-wrap items-center gap-3">{{ $actions }}</div>
             @endif
         </div>
         @if ($status)
             <p role="status" class="rounded-2xl border border-board bg-white px-5 py-3 font-medium text-board shadow-card">{{ $status }}</p>
         @endif
-        {{ $slot }}
+        {{-- data-page-body: what a pop-out shows when another page opens this one over itself (app.js). --}}
+        <div data-page-body class="space-y-3">{{ $slot }}</div>
         <footer class="pt-3 text-center text-xs text-steel">© {{ now()->year }} syahmiAbdulHalim. All rights reserved.</footer>
     </main>
     </div>
+
+    {{-- Add, view and edit pages open in here over the list; see data-popout-page in app.js. --}}
+    <dialog id="page-popout" aria-labelledby="page-popout-title"
+        class="max-h-[calc(100dvh-2rem)] w-[min(64rem,calc(100vw-2rem))] rounded-2xl bg-mist data-[size=form]:w-[min(44.5rem,calc(100vw-2rem))] p-0 text-ink shadow-lift backdrop:bg-ink/50">
+        <div class="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-white px-5 py-3">
+            <h2 id="page-popout-title" data-popout-title tabindex="-1" class="outline-none min-w-0 break-words text-lg font-semibold"></h2>
+            <div class="flex items-center gap-3">
+                <div data-popout-actions class="flex flex-wrap items-center gap-3"></div>
+                <button type="button" data-dialog-close class="-mr-2 rounded-lg p-2 text-steel hover:bg-mist hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">
+                    <x-icon name="close" /><span class="sr-only">Close</span>
+                </button>
+            </div>
+        </div>
+        <div data-popout-body class="space-y-3 p-3"></div>
+    </dialog>
     {{-- New alerts pop up here; screen readers hear them too. --}}
     <div data-toast role="status" aria-live="polite" class="pointer-events-none fixed bottom-4 right-4 z-40 w-[min(22rem,calc(100vw-2rem))]"></div>
 </body>

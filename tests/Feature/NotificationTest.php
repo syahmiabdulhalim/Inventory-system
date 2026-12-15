@@ -67,8 +67,8 @@ class NotificationTest extends TestCase
         $other = User::factory()->create()->assignRole('manager');
         $this->actingAs($other)->get(route('notifications.open', $alert->id))->assertNotFound();
 
-        Alert::toRoles(['admin'], 'One', 'First', route('dashboard'));
-        Alert::toRoles(['admin'], 'Two', 'Second', route('dashboard'));
+        Alert::toPermission('settings.manage', 'One', 'First', route('dashboard'));
+        Alert::toPermission('settings.manage', 'Two', 'Second', route('dashboard'));
         $this->actingAs($this->admin)->post(route('notifications.read'))->assertSessionHas('status', 'All alerts marked as read.');
         $this->assertSame(0, $this->admin->unreadNotifications()->count());
         $this->get(route('notifications.index'))->assertSee('One')->assertSee('Two')->assertSee('Reorder: Pen');
@@ -76,7 +76,7 @@ class NotificationTest extends TestCase
 
     public function test_opening_an_alert_never_leaves_the_app(): void
     {
-        Alert::toRoles(['admin'], 'Odd', 'Points elsewhere', 'https://evil.example/steal');
+        Alert::toPermission('settings.manage', 'Odd', 'Points elsewhere', 'https://evil.example/steal');
 
         $this->get(route('notifications.open', $this->admin->notifications()->sole()->id))->assertRedirect(route('notifications.index'));
     }

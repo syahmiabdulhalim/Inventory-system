@@ -1,5 +1,5 @@
 <x-shop-layout title="Marketplaces">
-    @php($isAdmin = auth()->user()->hasRole('admin'))
+    @php($isAdmin = auth()->user()->can('channels.manage'))
 
     @error('channel')
         <p role="alert" class="mb-3 rounded-lg border border-reorder bg-white p-3 text-sm font-medium text-reorder">{{ $message }}</p>

@@ -53,10 +53,10 @@ class PurchaseOrder extends Model
         return (float) $this->lines->sum(fn ($line) => $line->quantity * $line->unit_cost);
     }
 
-    /** What a person may see: staff only their own branch's orders. */
+    /** What a person may see: people kept to their own branch see only its orders. */
     public function scopeVisibleTo(Builder $query, User $user): void
     {
-        $query->when(! $user->hasAnyRole(['admin', 'manager']), fn ($query) => $query->where('branch_id', $user->branch_id ?? 0));
+        $query->when(! $user->seesAllBranches(), fn ($query) => $query->where('branch_id', $user->branch_id ?? 0));
     }
 
     public function supplier(): BelongsTo

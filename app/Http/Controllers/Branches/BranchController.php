@@ -23,7 +23,7 @@ class BranchController extends Controller
         $filters = $request->validate([
             'search' => 'nullable|string|max:255',
             'branch' => ['nullable', Rule::in(['none', ...Branch::pluck('id')->map(fn ($id) => (string) $id)])],
-            'role' => ['nullable', Rule::in(array_keys(UserController::ROLES))],
+            'role' => ['nullable', Rule::in(array_keys(UserController::roles()))],
             'branch_search' => 'nullable|string|max:100',
             'tab' => 'nullable|in:branches,people,shopify',
         ]);
@@ -112,6 +112,7 @@ class BranchController extends Controller
     /** Admins and managers choose which branch they are looking at. */
     public function switch(Request $request)
     {
+        abort_unless($request->user()->seesAllBranches(), 403);
         $validated = $request->validate(['branch_id' => ['required', 'integer', Rule::exists('branches', 'id')]]);
         $request->session()->put('branch_id', (int) $validated['branch_id']);
 

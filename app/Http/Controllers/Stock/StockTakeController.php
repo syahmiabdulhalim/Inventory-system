@@ -55,7 +55,7 @@ class StockTakeController extends Controller
         $this->authorizeView($request, $stockTake);
         $filters = $request->validate(['show' => ['nullable', Rule::in(['todo', 'counted', 'differences', 'all'])], 'search' => 'nullable|string|max:100']);
         $search = trim($filters['search'] ?? '');
-        $canApply = $request->user()->hasAnyRole(['admin', 'manager']);
+        $canApply = $request->user()->can('stock_takes.manage');
         // Differences give the system's number away, so only the people who apply see them.
         $show = $filters['show'] ?? ($stockTake->status === 'counting' ? 'todo' : 'differences');
         if ($show === 'differences' && ! $canApply) {
@@ -117,6 +117,7 @@ class StockTakeController extends Controller
     /** Sets each counted product to what was on the shelf, allowing for sales made since it was counted. */
     public function apply(Request $request, StockTake $stockTake)
     {
+        $this->authorizeView($request, $stockTake);
         $applied = DB::transaction(function () use ($stockTake, $request) {
             $take = StockTake::lockForUpdate()->findOrFail($stockTake->id);
             abort_unless($take->status === 'counting', 409, 'This count is already finished. Reload the page.');
@@ -142,8 +143,9 @@ class StockTakeController extends Controller
             ->with('status', $stockTake->number().' applied. '.$applied.' '.str('product')->plural($applied).' changed; products not counted were left as they were.');
     }
 
-    public function cancel(StockTake $stockTake)
+    public function cancel(Request $request, StockTake $stockTake)
     {
+        $this->authorizeView($request, $stockTake);
         abort_unless($stockTake->status === 'counting', 409, 'This count is already finished. Reload the page.');
         $stockTake->update(['status' => 'cancelled']);
 
