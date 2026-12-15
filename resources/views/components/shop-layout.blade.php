@@ -4,7 +4,7 @@
     $user = auth()->user();
     // The nav bar, in groups. Each person only sees what their role can open.
     $sections = array_filter([
-        'Inventory' => ['dashboard' => ['Dashboard', 'home'], 'products.index' => ['Products', 'box'], 'reports.index' => ['Reports', 'chart']],
+        'Inventory' => ['dashboard' => ['Dashboard', 'home'], 'products.index' => ['Products', 'box'], 'stock-takes.index' => ['Stock take', 'clipboard'], 'reports.index' => ['Reports', 'chart']],
         'Purchasing' => $user->hasAnyRole(['admin', 'manager', 'staff'])
             ? ['purchase-orders.index' => ['Purchase orders', 'truck']] + ($user->hasAnyRole(['admin', 'manager']) ? ['suppliers.index' => ['Suppliers', 'user']] : [])
             : [],

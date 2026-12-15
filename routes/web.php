@@ -13,6 +13,7 @@ use App\Http\Controllers\Settings\SettingsController;
 use App\Http\Controllers\Settings\StockReasonController;
 use App\Http\Controllers\Shopify\ShopifyWebhookController;
 use App\Http\Controllers\Stock\StockMovementController;
+use App\Http\Controllers\Stock\StockTakeController;
 use App\Http\Controllers\Users\UserController;
 use App\Http\Controllers\Walmart\WalmartController;
 use App\Models\Channels\ChannelConnection;
@@ -58,6 +59,18 @@ Route::middleware('auth')->group(function () {
     Route::middleware(RoleMiddleware::using('admin|manager'))->group(function () {
         Route::post('/purchase-orders/{purchase_order}/status', [PurchaseOrderController::class, 'status'])->name('purchase-orders.status');
         Route::resource('suppliers', SupplierController::class)->except('show');
+    });
+
+    // Stock take: everyone counts their branch; admins and managers start, apply or cancel.
+    Route::middleware(RoleMiddleware::using('admin|manager|staff'))->group(function () {
+        Route::get('/stock-takes', [StockTakeController::class, 'index'])->name('stock-takes.index');
+        Route::get('/stock-takes/{stock_take}', [StockTakeController::class, 'show'])->name('stock-takes.show');
+        Route::post('/stock-takes/{stock_take}/counts', [StockTakeController::class, 'count'])->name('stock-takes.count');
+    });
+    Route::middleware(RoleMiddleware::using('admin|manager'))->group(function () {
+        Route::post('/stock-takes', [StockTakeController::class, 'store'])->name('stock-takes.store');
+        Route::post('/stock-takes/{stock_take}/apply', [StockTakeController::class, 'apply'])->name('stock-takes.apply');
+        Route::post('/stock-takes/{stock_take}/cancel', [StockTakeController::class, 'cancel'])->name('stock-takes.cancel');
     });
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');

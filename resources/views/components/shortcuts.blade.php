@@ -10,6 +10,7 @@
         ['products.create', [], 'plus', 'Add product', 'New item with its SKU and price', $managerUp],
         ['products.index', ['reorder' => 1], 'alert', 'To reorder', $reorderCount ? number_format($reorderCount).' at or below reorder point' : 'Nothing to reorder', true],
         ['reports.index', [], 'chart', 'Reports', 'Sales, profit and stock moves', true],
+        ['stock-takes.index', [], 'clipboard', 'Stock take', 'Count the shelves, fix the differences', $user->hasAnyRole(['admin', 'manager', 'staff'])],
         ['purchase-orders.index', [], 'truck', 'Purchase orders', 'Order from suppliers and receive deliveries', $user->hasAnyRole(['admin', 'manager', 'staff'])],
         ['suppliers.index', [], 'user', 'Suppliers', 'Who you buy from', $managerUp],
         ['channels.index', [], 'cart', 'Marketplaces', 'Shopee, Lazada and TikTok Shop', $managerUp],
