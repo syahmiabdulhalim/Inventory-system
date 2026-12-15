@@ -58,6 +58,18 @@ class ReportTest extends TestCase
             ->assertViewHas('totals', fn ($t) => [$t['sold'], $t['received']] === [7, 100]);
     }
 
+    public function test_sales_keep_the_price_they_were_sold_at(): void
+    {
+        $this->pen->update(['price' => 4]);
+        $this->pen->stockAt($this->main)->record('sold', 1, $this->admin);
+
+        // 5 earlier at RM2.50, then 1 at RM4.
+        $this->actingAs($this->admin)->get(route('reports.index', ['branch' => $this->main->id]))
+            ->assertViewHas('totals', fn ($t) => $t['sold'] === 6 && $t['sales'] === 16.5);
+        $this->actingAs($this->admin)->get(route('products.show', $this->pen))
+            ->assertSeeInOrder(['RM4.00 each', 'RM2.50 each']);
+    }
+
     public function test_trend_puts_sales_in_the_right_day(): void
     {
         $this->actingAs($this->admin)->get(route('reports.index', ['period' => 'week', 'date' => '2026-12-02', 'branch' => 'all']))

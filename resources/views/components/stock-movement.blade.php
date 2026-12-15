@@ -18,6 +18,9 @@
             @if ($movement->byName()){{ $movement->byName() }},@endif
             <time datetime="{{ $movement->created_at->toIso8601String() }}">{{ $showProduct ? $movement->created_at->diffForHumans() : $movement->created_at->timezone(config('app.shop_timezone'))->format('j M Y, g:i a') }}</time>
         </p>
+        @if ($movement->unit_price !== null)
+            <p class="text-sm text-steel">RM{{ number_format($movement->unit_price, 2) }} each</p>
+        @endif
         @if ($movement->note)
             <p class="mt-1 break-words text-sm">{{ $movement->note }}</p>
         @endif

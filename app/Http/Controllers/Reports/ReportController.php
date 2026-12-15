@@ -111,8 +111,7 @@ class ReportController extends Controller
 
         return [
             'sold' => -$sum(['sold']),
-            // Sold changes don't keep the price at the time, so this uses today's prices.
-            'sales' => (float) $movements->where('reason', 'sold')->sum(fn ($m) => -$m->change * $m->product->price),
+            'sales' => (float) $movements->where('reason', 'sold')->sum(fn ($m) => -$m->change * $m->unit_price),
             'received' => $sum(['received', 'opening']),
             'damaged' => -$sum(['damaged']),
             'sent' => -$sum(['transfer_out']),

@@ -60,7 +60,7 @@
         <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 xl:grid-cols-4">
             @foreach ([
                 ['Units sold', $num($totals['sold']), 'Recorded as sold'],
-                ['Sales value', 'RM'.number_format($totals['sales'], 2), 'At today\'s prices'],
+                ['Sales value', 'RM'.number_format($totals['sales'], 2), 'At the price when sold'],
                 ['Received', $num($totals['received']), 'Deliveries and opening stock'],
                 ['Damaged or lost', $num($totals['damaged']), 'Taken off the shelf'],
             ] as [$label, $value, $note])

@@ -95,6 +95,19 @@ class StockMovementTest extends TestCase
         $this->get(route('products.show', $product))->assertSeeInOrder(['Sold', 'Opening stock']);
     }
 
+    public function test_older_sales_get_todays_price_when_migrating(): void
+    {
+        $product = $this->product(10);
+        $this->record($product, 'sold', 2);
+        $this->record($product, 'received', 5);
+        $migration = require database_path('migrations/2026_12_15_000004_add_unit_price_to_stock_movements.php');
+        $migration->down();
+        $migration->up();
+
+        $this->assertSame(['opening' => null, 'sold' => '2.00', 'received' => null],
+            $product->movements()->orderBy('id')->pluck('unit_price', 'reason')->all());
+    }
+
     public function test_history_shows_malaysian_date_and_time(): void
     {
         $this->travelTo('2026-12-14 17:30:00'); // UTC
