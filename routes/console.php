@@ -10,6 +10,7 @@ use App\Services\Purchasing\MorningReport;
 use App\Services\Purchasing\Reorder;
 use App\Services\Shopify\ShopifyClient;
 use App\Services\Stock\CycleCount;
+use App\Services\Stock\LossWatch;
 use App\Services\Walmart\WalmartClient;
 use App\Services\Walmart\WalmartSync;
 use App\Support\Settings;
@@ -123,6 +124,10 @@ Schedule::command('inventory:reorder')->dailyAt('06:00')->timezone(config('app.s
 
 Artisan::command('inventory:morning', function (MorningReport $report) {
     $this->info('Orders that became late: '.$report->alertNewlyLate());
+    // Once a week, over the week just gone.
+    if (today(config('app.shop_timezone'))->isMonday() && Settings::get('alerts.unusual_loss')) {
+        $this->info('Branches with unusual losses: '.app(LossWatch::class)->alert());
+    }
     if (Settings::get('alerts.morning_summary')) {
         // People who see every branch and its sales.
         $people = User::permission('reports.view')->with('roles')->get()->filter->seesAllBranches();

@@ -72,7 +72,7 @@ class SettingsTest extends TestCase
     public function test_alert_settings_choose_who_hears_and_how(): void
     {
         $staff = User::factory()->create(['branch_id' => Branch::sole()->id])->assignRole('staff');
-        $this->save('alerts', ['alerts_email_low_stock' => 0, 'alerts_notify_branch_staff' => 0]);
+        $this->save('alerts', ['alerts_email_low_stock' => 0, 'alerts_notify_branch_staff' => 0, 'alerts_min_margin' => 20])->assertSessionHasNoErrors();
 
         $this->post(route('products.movements.store', $this->pen), ['reason' => 'sold', 'amount' => 6]);
 

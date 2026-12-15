@@ -70,6 +70,10 @@ class Settings
                 'hint' => 'At 7 am to admins and managers: yesterday\'s sales, what needs reordering, draft orders and late deliveries.'],
             'alerts.chase_late' => $bool + ['module' => 'alerts', 'label' => 'Email the supplier when an order is late', 'default' => false,
                 'hint' => 'The morning after the expected day, the supplier is asked when it comes. Replies go to whoever made the order.'],
+            'alerts.min_margin' => ['module' => 'alerts', 'type' => 'int', 'label' => 'Lowest profit before an alert (%)', 'default' => 20, 'rules' => 'required|integer|min:0|max:90',
+                'hint' => 'When a product\'s cost goes up and leaves less profit than this, people who see costs are told the price that fixes it. 0 turns it off.'],
+            'alerts.unusual_loss' => $bool + ['module' => 'alerts', 'label' => 'Alert unusual losses every Monday', 'default' => true,
+                'hint' => 'Products, and people, with far more damaged, lost or counted short last week than usual. Sent to people who see every branch.'],
             'alerts.notify_branch_staff' => $bool + ['module' => 'alerts', 'label' => 'Alert staff at the branch too', 'default' => true, 'hint' => 'Admins and managers always get them.'],
 
             'marketplaces.buffer' => ['module' => 'marketplaces', 'type' => 'int', 'label' => 'Keep back from marketplaces (units)', 'default' => 0,

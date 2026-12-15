@@ -6,6 +6,8 @@ use App\Models\Branches\Branch;
 use App\Models\Purchasing\Supplier;
 use App\Models\Stock\Stock;
 use App\Models\Stock\StockMovement;
+use App\Notifications\Alert;
+use App\Support\Settings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,6 +30,36 @@ class Product extends Model
                 DB::table('branches')->selectRaw('id, ?, ?, ?', [$product->id, now(), now()])
             );
         });
+        // A higher cost (from a delivery or typed in) that leaves too little profit: say so, with a price that fixes it.
+        static::updated(function (Product $product) {
+            $old = $product->getOriginal('cost_price');
+            if ($product->wasChanged('cost_price') && (float) $product->cost_price > (float) $old) {
+                $product->warnIfMarginLow($old === null ? null : (float) $old);
+            }
+        });
+    }
+
+    /** Profit as a share of the price, in %; null without a price or a cost. */
+    public function margin(): ?float
+    {
+        return (float) $this->price > 0 && $this->cost_price !== null
+            ? round(((float) $this->price - (float) $this->cost_price) / (float) $this->price * 100, 1) : null;
+    }
+
+    private function warnIfMarginLow(?float $oldCost): void
+    {
+        $min = (int) Settings::get('alerts.min_margin');
+        $margin = $this->margin();
+        if ($min === 0 || $margin === null || $margin >= $min) {
+            return;
+        }
+        // The lowest price that keeps the minimum, rounded up to the currency's smallest unit.
+        $unit = 10 ** Settings::decimals();
+        $price = ceil((float) $this->cost_price / (1 - $min / 100) * $unit - 1e-9) / $unit;
+        Alert::toPermission('costs.view', "{$this->name}: profit is down to ".rtrim(rtrim(number_format($margin, 1), '0'), '.').'%',
+            'Cost went '.($oldCost === null ? '' : 'from '.Settings::money($oldCost).' ').'to '.Settings::money($this->cost_price)
+                .'. At '.Settings::money($this->price).", that is under your {$min}%. To keep {$min}%, sell at ".Settings::money($price).' or more.',
+            route('products.edit', $this), $margin <= 0 ? 'critical' : 'warning');
     }
 
     /**
