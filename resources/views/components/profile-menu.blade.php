@@ -12,7 +12,7 @@
         <span class="sr-only">Account menu for {{ $user->name }}</span>
     </button>
     <div id="profile-panel" x-show="open" x-cloak x-transition.opacity
-        class="absolute right-0 z-30 mt-2 w-64 rounded-2xl border border-rule bg-white p-2 shadow-lg">
+        class="absolute right-0 z-30 mt-2 w-64 rounded-2xl border border-rule bg-white p-2 shadow-lift">
         <div class="border-b border-rule px-3 pb-2 pt-1">
             <p class="truncate font-medium">{{ $user->name }}</p>
             <p class="truncate text-sm text-steel">{{ $user->email }}</p>

@@ -14,6 +14,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
+    <meta name="keywords" content="SmartBox SBX-F961A11C1626">
     <title>Stock report, {{ $branchLabel }}, {{ $range }}</title>
     <style>
         @page { margin: 32px 36px; }

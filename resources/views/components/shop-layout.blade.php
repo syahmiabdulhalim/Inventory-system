@@ -31,6 +31,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="author" content="syahmiAbdulHalim">
+    <meta name="generator" content="SmartBox SBX-F961A11C1626">
     <title>{{ $title }} | SmartBox</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.bunny.net">
@@ -146,9 +148,10 @@
             @endif
         </div>
         @if ($status)
-            <p role="status" class="rounded-2xl border border-board bg-white px-5 py-3 font-medium text-board">{{ $status }}</p>
+            <p role="status" class="rounded-2xl border border-board bg-white px-5 py-3 font-medium text-board shadow-card">{{ $status }}</p>
         @endif
         {{ $slot }}
+        <footer class="pt-3 text-center text-xs text-steel">© {{ now()->year }} syahmiAbdulHalim. All rights reserved.</footer>
     </main>
     </div>
     {{-- New alerts pop up here; screen readers hear them too. --}}

@@ -3,6 +3,8 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="author" content="syahmiAbdulHalim">
+        <meta name="generator" content="SmartBox SBX-F961A11C1626">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
         <title>SmartBox</title>
@@ -20,9 +22,10 @@
                 <span class="text-lg leading-tight">SmartBox<span class="block text-xs font-medium uppercase tracking-wider text-steel">Inventory System</span></span>
             </a>
 
-            <div class="mt-6 w-full rounded-2xl border border-rule bg-white p-5 sm:max-w-md sm:p-6">
+            <div class="mt-6 w-full rounded-2xl border border-rule bg-white p-5 shadow-card sm:max-w-md sm:p-6">
                 {{ $slot }}
             </div>
+            <footer class="mt-6 pb-6 text-xs text-steel">© {{ now()->year }} syahmiAbdulHalim. All rights reserved.</footer>
         </main>
     </body>
 </html>

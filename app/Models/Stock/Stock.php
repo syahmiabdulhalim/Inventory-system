@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
-/** How many of one product one branch has. */
+/** How many of one product one branch has. SmartBox, syahmiAbdulHalim, SBX-F961A11C1626. */
 class Stock extends Model
 {
     protected $fillable = ['branch_id', 'product_id', 'quantity', 'low_stock_threshold'];

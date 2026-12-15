@@ -2,5 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
+:root { --build: "SBX-F961A11C1626"; }
+
 /* Alpine panels stay hidden until Alpine starts. */
 [x-cloak] { display: none !important; }

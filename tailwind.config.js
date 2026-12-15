@@ -25,6 +25,11 @@ export default {
                 reorder: '#C2321F',
                 warn: '#D97706',
             },
+            // Tinted with ink, not grey, so cards lift off the mist page without looking dirty.
+            boxShadow: {
+                card: '0 1px 2px rgb(26 29 27 / 0.06), 0 4px 14px rgb(26 29 27 / 0.07)',
+                lift: '0 2px 4px rgb(26 29 27 / 0.08), 0 12px 28px rgb(26 29 27 / 0.12)',
+            },
             backgroundImage: {
                 hatch: 'repeating-linear-gradient(135deg, #DDE1DE 0 3px, #F4F5F4 3px 6px)',
             },

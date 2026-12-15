@@ -3,6 +3,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
+    <meta name="keywords" content="SmartBox SBX-F961A11C1626">
     <title>{{ $order->number() }}</title>
     {{-- dompdf reads CSS 2.1 only: tables and widths, no flex or grid. --}}
     <style>

@@ -3,6 +3,7 @@
 import Alpine from 'alpinejs';
 
 window.Alpine = Alpine;
+document.documentElement.dataset.build = 'SBX-F961A11C1626';
 
 Alpine.start();
 

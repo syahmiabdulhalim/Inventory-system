@@ -13,7 +13,7 @@
         <span data-bell-badge @class(['absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-reorder px-1 text-center text-xs font-semibold leading-5 text-white tabular-nums', 'hidden' => $unread === 0]) aria-hidden="true">{{ $unread > 99 ? '99+' : $unread }}</span>
     </button>
     <div id="bell-panel" x-show="open" x-cloak x-transition.opacity
-        class="absolute right-0 z-30 mt-2 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-rule bg-white p-2 shadow-lg">
+        class="absolute right-0 z-30 mt-2 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-rule bg-white p-2 shadow-lift">
         <div class="flex items-center justify-between gap-3 px-2 py-1">
             <h2 class="font-semibold">Alerts</h2>
             @if ($unread)
