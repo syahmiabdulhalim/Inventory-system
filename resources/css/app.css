@@ -7,17 +7,21 @@
 /* Alpine panels stay hidden until Alpine starts. */
 [x-cloak] { display: none !important; }
 
-/* Sign-in logo: the box drops in side by side, the barcode fills, a scan sweeps it, then the tick draws. Once, about 1.6 s. */
+/* Sign-in logo: the box drops in side by side, the barcode fills, a scan sweeps it, then the tick draws (about 1.6 s).
+   After that it keeps moving gently: the box floats and the scan sweeps again every 3.5 s. */
 @media (prefers-reduced-motion: no-preference) {
+    .logo-animate { animation: logo-float 4s 1.8s ease-in-out infinite; }
     .logo-animate path { transform-box: fill-box; }
     .logo-animate .logo-left { animation: logo-drop .45s cubic-bezier(.2, .8, .2, 1.2) both; }
     .logo-animate .logo-right { animation: logo-drop .45s .1s cubic-bezier(.2, .8, .2, 1.2) both; }
     .logo-animate .logo-top { animation: logo-drop .45s .2s cubic-bezier(.2, .8, .2, 1.2) both; }
     .logo-animate .logo-bars { transform-origin: bottom; animation: logo-bars .35s .55s ease-out both; }
-    .logo-animate .logo-scan { animation: logo-scan .6s .8s ease-in-out both; }
+    .logo-animate .logo-scan { animation: logo-scan .6s .8s ease-in-out both, logo-rescan 3.5s 2.4s ease-in-out infinite; }
     .logo-animate .logo-tick { stroke-dasharray: 1; animation: logo-tick .4s 1.3s ease-out both; }
 }
 @keyframes logo-drop { from { opacity: 0; transform: translateY(-40%); } to { opacity: 1; transform: none; } }
 @keyframes logo-bars { from { transform: scaleY(0); } to { transform: none; } }
 @keyframes logo-scan { 0% { opacity: 0; transform: translateY(-140%); } 30% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes logo-float { 0%, 100% { transform: none; } 50% { transform: translateY(-3px); } }
+@keyframes logo-rescan { 0%, 70%, 100% { opacity: 1; transform: none; } 75% { opacity: 0; transform: translateY(-140%); } 80% { opacity: 1; } }
 @keyframes logo-tick { from { opacity: 0; stroke-dashoffset: 1; } 10% { opacity: 1; } to { stroke-dashoffset: 0; } }
