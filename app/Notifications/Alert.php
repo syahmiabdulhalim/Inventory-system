@@ -16,7 +16,7 @@ class Alert extends Notification
     /** Sends to everyone whose user type has this permission, like "purchase_orders.manage". */
     public static function toPermission(string $permission, string $title, string $body, string $url, string $level = 'warning'): void
     {
-        Notifier::send(User::permission($permission)->get(), new self($title, $body, $url, $level));
+        Notifier::send(User::permission($permission)->active()->get(), new self($title, $body, $url, $level));
     }
 
     public function via(object $notifiable): array

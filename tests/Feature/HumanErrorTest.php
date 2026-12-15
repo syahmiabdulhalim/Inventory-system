@@ -2,12 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\WelcomeMail;
 use App\Models\Branches\Branch;
 use App\Models\Products\Product;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -99,16 +100,17 @@ class HumanErrorTest extends TestCase
     public function test_only_admins_add_people_and_they_set_their_own_password(): void
     {
         Notification::fake();
+        Mail::fake();
         $this->post(route('logout'));
         $this->get('/register')->assertNotFound();
         $this->get(route('login'))->assertSee('Need an account? Ask your admin to add you.');
         $this->actingAs($this->admin);
 
         $this->post(route('users.store'), ['name' => 'Mei', 'email' => '  Mei@Example.com ', 'role' => 'staff', 'branch_id' => Branch::sole()->id])
-            ->assertSessionHasNoErrors()->assertSessionHas('status', 'Mei added. They will get an email to set their password.');
+            ->assertSessionHasNoErrors()->assertSessionHas('status', 'Mei added. They were emailed a temporary password, to change when they first sign in.');
         $mei = User::where('email', 'mei@example.com')->sole();
         $this->assertTrue($mei->hasRole('staff'));
-        Notification::assertSentTo($mei, ResetPassword::class);
+        Mail::assertSent(WelcomeMail::class, fn (WelcomeMail $mail) => $mail->hasTo('mei@example.com'));
 
         $this->post(route('users.store'), ['name' => 'Mei 2', 'email' => 'MEI@example.com', 'role' => 'staff', 'branch_id' => Branch::sole()->id])
             ->assertSessionHasErrorsIn('newPerson', ['email' => 'Someone already has this email.']);

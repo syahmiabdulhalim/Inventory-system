@@ -131,7 +131,7 @@ Artisan::command('inventory:morning', function (MorningReport $report) {
     }
     if (Settings::get('alerts.morning_summary')) {
         // People who see every branch and its sales.
-        $people = User::permission('reports.view')->with('roles')->get()->filter->seesAllBranches();
+        $people = User::permission('reports.view')->active()->with('roles')->get()->filter->seesAllBranches();
         Notification::send($people, new MorningSummary($report->summary()));
         $this->info('Summary sent to '.$people->count().' '.str('person')->plural($people->count()).'.');
     }
@@ -154,7 +154,7 @@ Artisan::command('inventory:cycle-count', function (CycleCount $cycle) {
         }
         $lines = $take->lines()->count();
         // The people who count there; owners see it on the Stock take page.
-        Notification::send(User::permission('stock_takes.view')->where('branch_id', $branch->id)->get(), new Alert(
+        Notification::send(User::permission('stock_takes.view')->active()->where('branch_id', $branch->id)->get(), new Alert(
             "Today's count at {$branch->name}", "{$lines} ".str('product')->plural($lines).' to count. Scan or search each one and type what is on the shelf.',
             route('stock-takes.show', $take), 'info'));
         $this->info("{$branch->name}: {$take->number()} with {$lines} products.");

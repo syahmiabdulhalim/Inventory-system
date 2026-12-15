@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Users;
 
 use App\Http\Controllers\Controller;
+use App\Mail\WelcomeMail;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -31,7 +32,6 @@ class UserController extends Controller
             ...$this->roleRules($request),
         ], ['email.unique' => 'Someone already has this email.'] + $this->roleMessages());
 
-        // They choose their own password from the emailed link; this random one is never shown.
         $user = DB::transaction(function () use ($validated) {
             $user = User::create(['name' => $validated['name'], 'email' => $validated['email'], 'password' => Str::password(32)]);
             $user->forceFill(['branch_id' => $validated['branch_id'] ?? null])->save();
@@ -40,10 +40,68 @@ class UserController extends Controller
 
             return $user->assignRole($validated['role']);
         });
-        Password::sendResetLink(['email' => $user->email]);
 
-        return redirect()->route('branches.index', ['tab' => 'people'])
-            ->with('status', "{$user->name} added. They will get an email to set their password.");
+        return $this->sendPassword($request, $user, "{$user->name} added.");
+    }
+
+    /** Forgot it, never got the email, or it ran out: a new temporary password. */
+    public function temporaryPassword(Request $request, User $user)
+    {
+        $this->refuseUnlessCanManage($request, $user);
+        abort_unless($user->isActive(), 409);
+        AuditLog::record('user.temp_password', "{$user->name} ({$user->email})", [], $user);
+
+        return $this->sendPassword($request, $user, "New temporary password made for {$user->name}.", again: true);
+    }
+
+    /** Off-boarding: no more sign-in anywhere, alerts and emails stop; their history stays. */
+    public function deactivate(Request $request, User $user)
+    {
+        $this->refuseUnlessCanManage($request, $user);
+        if ($user->hasRole('admin') && User::role('admin')->active()->count() === 1) {
+            throw ValidationException::withMessages(['person' => 'This is the last admin. Make someone else admin first.'])->errorBag('person'.$user->id);
+        }
+        DB::transaction(function () use ($user) {
+            $user->forceFill(['deactivated_at' => now(), 'remember_token' => Str::random(60)])->save();
+            // Signed in on another device: that session ends now.
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        });
+        AuditLog::record('user.deactivated', "{$user->name} ({$user->email})", [], $user);
+
+        return back(fallback: route('branches.index', ['tab' => 'people']))->with('status', "{$user->name} is turned off and signed out everywhere.");
+    }
+
+    /** Back again: they get a new temporary password, as the old one may be known to others. */
+    public function reactivate(Request $request, User $user)
+    {
+        $this->refuseUnlessCanManage($request, $user);
+        $user->forceFill(['deactivated_at' => null])->save();
+        AuditLog::record('user.reactivated', "{$user->name} ({$user->email})", [], $user);
+
+        return $this->sendPassword($request, $user, "{$user->name} is turned on again.", again: true);
+    }
+
+    /** Nobody turns themselves off, and only admins change admins. */
+    private function refuseUnlessCanManage(Request $request, User $user): void
+    {
+        abort_if($user->is($request->user()), 403, 'Use your Profile page for your own account.');
+        abort_if($user->hasRole('admin') && ! $request->user()->hasRole('admin'), 403, 'Only an admin can change an admin.');
+    }
+
+    /** Emails a temporary password; if the email fails, the admin sees it once to pass on in person. */
+    private function sendPassword(Request $request, User $user, string $status, bool $again = false)
+    {
+        $password = $user->giveTemporaryPassword();
+        $back = redirect()->route('branches.index', ['tab' => 'people']);
+        try {
+            Mail::to($user->email)->send(new WelcomeMail($user->load('branch'), $password, $request->user(), $again));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $back->with('status', $status)->with('temporary_password', ['name' => $user->name, 'password' => $password]);
+        }
+
+        return $back->with('status', "{$status} They were emailed a temporary password, to change when they first sign in.");
     }
 
     public function update(Request $request, User $user)

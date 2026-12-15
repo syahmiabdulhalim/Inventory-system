@@ -27,6 +27,34 @@ class User extends Authenticatable
         return $this->hasRole('admin') || $this->roles->contains('branch_scope', 'all');
     }
 
+    /** Hours a temporary password works before the admin has to send a new one. */
+    public const TEMP_PASSWORD_HOURS = 72;
+
+    /** People who can still sign in; left-out people get no alerts or emails. */
+    public function scopeActive($query)
+    {
+        return $query->whereNull('deactivated_at');
+    }
+
+    public function isActive(): bool
+    {
+        return $this->deactivated_at === null;
+    }
+
+    /**
+     * A new temporary password, to change at first sign-in. Easy to read out: no 0/o or 1/l.
+     *
+     * @return string the password, shown or emailed once and never stored as it is
+     */
+    public function giveTemporaryPassword(): string
+    {
+        $alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+        $password = collect(range(1, 3))->map(fn () => collect(range(1, 4))->map(fn () => $alphabet[random_int(0, strlen($alphabet) - 1)])->implode(''))->implode('-');
+        $this->forceFill(['password' => $password, 'must_change_password' => true, 'password_expires_at' => now()->addHours(self::TEMP_PASSWORD_HOURS)])->save();
+
+        return $password;
+    }
+
     /** Signs in with a code from an authenticator app as well as the password. */
     public function hasTwoFactor(): bool
     {
@@ -52,6 +80,10 @@ class User extends Authenticatable
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',
+            'must_change_password' => 'boolean',
+            'password_expires_at' => 'datetime',
+            'deactivated_at' => 'datetime',
+            'last_login_at' => 'datetime',
         ];
     }
 

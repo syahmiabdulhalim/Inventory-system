@@ -6,6 +6,7 @@
         'supplier.created' => 'Added supplier', 'supplier.updated' => 'Changed supplier', 'supplier.deleted' => 'Removed supplier',
         'branch.created' => 'Added branch', 'branch.updated' => 'Changed branch', 'branch.deleted' => 'Removed branch',
         'user.created' => 'Added person', 'user.updated' => 'Changed person', 'user.deleted' => 'Removed person', 'user.role' => 'Gave a user type',
+        'user.temp_password' => 'Sent a new temporary password', 'user.deactivated' => 'Turned off a person', 'user.reactivated' => 'Turned a person on again', 'login.refused' => 'Sign-in refused',
         'role.created' => 'Added user type', 'role.updated' => 'Changed user type', 'role.deleted' => 'Removed user type',
         'settings.updated' => 'Changed settings',
         'login' => 'Signed in', 'login.failed' => 'Wrong password', 'login.locked' => 'Sign-in locked for a minute', 'login.code_failed' => 'Wrong sign-in code',
@@ -35,7 +36,7 @@
 
         return is_array($value) ? implode(', ', $value) : (string) $value;
     };
-    $tone = fn (string $action) => in_array($action, ['login.failed', 'login.locked', 'login.code_failed', 'two_factor.off', 'role.deleted', 'user.deleted', 'product.deleted'], true) ? 'text-reorder' : '';
+    $tone = fn (string $action) => in_array($action, ['login.failed', 'login.locked', 'login.code_failed', 'login.refused', 'user.deactivated', 'two_factor.off', 'role.deleted', 'user.deleted', 'product.deleted'], true) ? 'text-reorder' : '';
 @endphp
 
 <x-panel aria-labelledby="activity-heading">

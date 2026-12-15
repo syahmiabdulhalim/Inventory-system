@@ -73,7 +73,7 @@ class Stock extends Model
             $reachedReorder = $before > $stock->low_stock_threshold && $stock->quantity <= $stock->low_stock_threshold;
             if ($reachedReorder || ($before > 0 && $stock->quantity === 0)) {
                 $ownBranchToo = Settings::get('alerts.notify_branch_staff');
-                $people = User::permission('products.view')->with('roles')->get()
+                $people = User::permission('products.view')->active()->with('roles')->get()
                     ->filter(fn (User $user) => $user->seesAllBranches() || ($ownBranchToo && $user->branch_id === $stock->branch_id));
                 Notification::send($people, new LowStock($stock));
             }

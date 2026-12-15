@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class AuthenticatedSessionController extends Controller
@@ -27,8 +28,21 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
 
-        // Two-step sign-in: the password was right; the app's code still has to be.
         $user = $request->user();
+        // A right password is not enough for someone who left, or a temporary password that ran out.
+        $refused = match (true) {
+            ! $user->isActive() => 'This account is turned off. Ask your admin if you need it again.',
+            $user->must_change_password && $user->password_expires_at?->isPast() => 'Your temporary password has run out. Ask your admin to send a new one.',
+            default => null,
+        };
+        if ($refused) {
+            Auth::guard('web')->logout();
+            AuditLog::record('login.refused', $user->email, ['reason' => [null, $refused]], $user, $user);
+            throw ValidationException::withMessages(['email' => $refused]);
+        }
+
+        // Two-step sign-in: the password was right; the app's code still has to be.
+
         if ($user->hasTwoFactor()) {
             Auth::guard('web')->logout();
             $request->session()->regenerate();
@@ -39,6 +53,7 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
         AuditLog::record('login', $user->email, [], $user, $user);
+        $user->forceFill(['last_login_at' => now()])->saveQuietly();
 
         return redirect()->intended(route('dashboard', absolute: false));
     }

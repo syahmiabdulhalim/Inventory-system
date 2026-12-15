@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\FirstPasswordController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\Branches\BranchController;
 use App\Http\Controllers\Channels\ChannelController;
@@ -38,6 +39,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::get('/welcome/password', [FirstPasswordController::class, 'edit'])->name('password.first');
+    Route::post('/welcome/password', [FirstPasswordController::class, 'update'])->name('password.first.update');
     Route::post('/two-factor', [TwoFactorController::class, 'enable'])->name('two-factor.enable');
     Route::post('/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('two-factor.confirm');
     Route::post('/two-factor/recovery-codes', [TwoFactorController::class, 'recoveryCodes'])->name('two-factor.recovery-codes');
@@ -130,6 +133,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::post('/users/{user}/temporary-password', [UserController::class, 'temporaryPassword'])->name('users.temporary-password');
+        Route::post('/users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+        Route::post('/users/{user}/reactivate', [UserController::class, 'reactivate'])->name('users.reactivate');
     });
 
     Route::middleware('can:settings.manage')->group(function () {

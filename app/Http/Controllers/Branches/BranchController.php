@@ -66,7 +66,7 @@ class BranchController extends Controller
                 ->when(($filters['branch'] ?? null) === 'none', fn ($query) => $query->whereNull('branch_id'))
                 ->when(is_numeric($filters['branch'] ?? null), fn ($query) => $query->where('branch_id', $filters['branch']))
                 ->when($filters['role'] ?? null, fn ($query, $role) => $query->role($role))
-                ->orderBy('name')->paginate(15, pageName: 'people_page')->withQueryString(),
+                ->orderByRaw('deactivated_at is not null')->orderBy('name')->paginate(15, pageName: 'people_page')->withQueryString(),
             'filters' => ['search' => $search] + $filters,
             'tab' => $tab,
             'peopleCount' => User::count(),

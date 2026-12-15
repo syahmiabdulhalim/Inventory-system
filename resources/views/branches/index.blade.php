@@ -138,6 +138,15 @@
         @endif
 
         @if ($tab === 'people')
+        @if (session('temporary_password'))
+            {{-- The email failed: shown once, to pass on in person. --}}
+            <div role="alert" class="rounded-2xl border border-warn bg-white px-5 py-4 shadow-card">
+                <p class="font-semibold">The email to {{ session('temporary_password')['name'] }} could not be sent.</p>
+                <p class="mt-1 text-sm">Give them this temporary password yourself, in person or by phone. It is shown only now and works for {{ App\Models\User::TEMP_PASSWORD_HOURS }} hours.</p>
+                <p class="mt-2 font-mono text-lg tracking-wider">{{ session('temporary_password')['password'] }}</p>
+                <p class="mt-1 text-sm text-steel">Check the mail settings (MAIL_ in .env) so the next one goes by email.</p>
+            </div>
+        @endif
         <x-panel aria-labelledby="people-heading" class="min-w-0">
             <x-list-header id="people-heading" :title="number_format($people->total()).' '.Str::plural('person', $people->total())" />
             <p class="mt-1 text-sm text-steel">Staff only see and change stock at their own branch. Admins and managers can switch to any branch.</p>
@@ -180,8 +189,17 @@
                     @php($form = 'person-'.$person->id)
                     <tr class="border-t border-rule align-top hover:bg-mist max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-2 max-sm:gap-y-2 max-sm:py-3">
                         <td class="py-2 pr-4 max-sm:col-span-2 max-sm:p-0">
-                            <p class="break-words font-medium">{{ $person->name }}{{ $person->is(auth()->user()) ? ' (you)' : '' }}</p>
+                            <p class="break-words font-medium {{ $person->isActive() ? '' : 'text-steel line-through' }}">{{ $person->name }}{{ $person->is(auth()->user()) ? ' (you)' : '' }}</p>
                             <p class="break-words text-steel">{{ $person->email }}</p>
+                            <p class="mt-0.5 text-xs">
+                                @if (! $person->isActive())
+                                    <span class="font-semibold text-reorder">Turned off {{ $person->deactivated_at->tz(config('app.shop_timezone'))->format('j M Y') }}</span>
+                                @elseif ($person->must_change_password)
+                                    <span class="font-semibold {{ $person->password_expires_at?->isPast() ? 'text-reorder' : 'text-ink' }}">{{ $person->password_expires_at?->isPast() ? 'Temporary password ran out' : 'Not signed in yet' }}</span>
+                                @else
+                                    <span class="text-steel">{{ $person->last_login_at ? 'Last signed in '.$person->last_login_at->diffForHumans() : 'Never signed in' }}</span>
+                                @endif
+                            </p>
                             @if ($bag->any())
                                 <p id="{{ $form }}-error" class="mt-1 font-medium text-reorder">{{ $bag->first() }}</p>
                             @endif
@@ -211,6 +229,29 @@
                                 @method('PUT')
                                 <button type="submit" class="{{ $link }}">Save<span class="sr-only"> {{ $person->name }}</span></button>
                             </form>
+                            {{-- On- and off-boarding. Your own account is changed on your Profile; only admins change admins. --}}
+                            @if (! $person->is(auth()->user()) && (! $person->hasRole('admin') || auth()->user()->hasRole('admin')))
+                                <div class="mt-1 flex flex-wrap justify-end gap-x-1 max-sm:justify-start">
+                                    @if ($person->isActive())
+                                        <form action="{{ route('users.temporary-password', $person) }}" method="POST"
+                                            data-confirm="Send {{ $person->name }} a new temporary password?" data-confirm-detail="Their current password stops working. They choose a new one when they sign in." data-confirm-button="Send" data-confirm-tone="go">
+                                            @csrf
+                                            <button type="submit" class="{{ $link }} text-xs">New password<span class="sr-only"> for {{ $person->name }}</span></button>
+                                        </form>
+                                        <form action="{{ route('users.deactivate', $person) }}" method="POST"
+                                            data-confirm="Turn off {{ $person->name }}?" data-confirm-detail="They are signed out everywhere and can't sign in. Alerts and emails to them stop. Their history stays, and you can turn them on again." data-confirm-button="Turn off">
+                                            @csrf
+                                            <button type="submit" class="{{ $link }} text-xs !text-reorder">Turn off<span class="sr-only"> {{ $person->name }}</span></button>
+                                        </form>
+                                    @else
+                                        <form action="{{ route('users.reactivate', $person) }}" method="POST"
+                                            data-confirm="Turn {{ $person->name }} on again?" data-confirm-detail="They get a new temporary password by email." data-confirm-button="Turn on" data-confirm-tone="go">
+                                            @csrf
+                                            <button type="submit" class="{{ $link }} text-xs">Turn on again<span class="sr-only"> {{ $person->name }}</span></button>
+                                        </form>
+                                    @endif
+                                </div>
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -226,7 +267,7 @@
                 @csrf
                 <div class="grid gap-4 sm:grid-cols-2">
                     <x-product-field name="name" id="new_name" label="Name" bag="newPerson" required maxlength="255" autocomplete="off" autofocus />
-                    <x-product-field name="email" id="new_email" label="Email" type="email" bag="newPerson" hint="They get an email here to set their password." required maxlength="255" autocomplete="off" />
+                    <x-product-field name="email" id="new_email" label="Email" type="email" bag="newPerson" hint="They get an email here with a temporary password, to change when they first sign in." required maxlength="255" autocomplete="off" />
                     @foreach (['role' => ['Role', App\Http\Controllers\Users\UserController::roles()], 'branch_id' => ['Branch', $allBranches->pluck('name', 'id')->all()]] as $field => [$label, $options])
                         @php($error = $errors->getBag('newPerson')->first($field))
                         <div>

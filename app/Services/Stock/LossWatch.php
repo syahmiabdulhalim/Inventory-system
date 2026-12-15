@@ -54,7 +54,7 @@ class LossWatch
     /** One alert per branch to people who see every branch; returns how many branches had something. */
     public function alert(): int
     {
-        $people = User::permission('reports.view')->with('roles')->get()->filter->seesAllBranches();
+        $people = User::permission('reports.view')->active()->with('roles')->get()->filter->seesAllBranches();
         $start = CarbonImmutable::today(config('app.shop_timezone'))->subDays(7);
         $usual = fn ($row) => $row['usual'] > 0 ? 'usually '.rtrim(rtrim(number_format($row['usual'], 1), '0'), '.').' a week' : 'usually none';
 

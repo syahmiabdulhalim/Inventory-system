@@ -75,7 +75,7 @@ class TwoFactorController extends Controller
     public function verify(Request $request): RedirectResponse
     {
         $user = User::find($request->session()->get('login.id'));
-        if (! $user || ! $user->hasTwoFactor()) {
+        if (! $user || ! $user->hasTwoFactor() || ! $user->isActive()) {
             return redirect()->route('login');
         }
         $request->validate(['code' => 'nullable|string|max:20', 'recovery_code' => 'nullable|string|max:30']);
@@ -99,6 +99,7 @@ class TwoFactorController extends Controller
 
         Auth::login($user, (bool) $request->session()->pull('login.remember'));
         AuditLog::record('login', $user->email, $request->filled('recovery_code') ? ['method' => [null, 'recovery code']] : [], $user, $user);
+        $user->forceFill(['last_login_at' => now()])->saveQuietly();
         $request->session()->forget('login.id');
         $request->session()->regenerate();
 
