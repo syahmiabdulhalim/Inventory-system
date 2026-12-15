@@ -32,7 +32,7 @@ class PushStockToChannel implements ShouldQueue
 
         // Read the number now, not when the job was queued, so the marketplace always gets the latest.
         $quantity = Stock::where(['branch_id' => $connection->branch_id, 'product_id' => $listing->product_id])->value('quantity');
-        $connection->marketplace()->setStock($connection, $listing, (int) $quantity);
+        $connection->marketplace()->setStock($connection, $listing, Stock::forSale((int) $quantity));
         $listing->update(['error' => null]);
     }
 

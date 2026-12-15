@@ -73,7 +73,7 @@
                             </div>
                             <x-shop-button>Save</x-shop-button>
                         </form>
-                        <form action="{{ route('channels.destroy', $connection) }}" method="POST" class="mt-3" onsubmit="return confirm('Disconnect {{ $label }}? Stock and orders stop syncing until you connect again.')">
+                        <form action="{{ route('channels.destroy', $connection) }}" method="POST" class="mt-3" data-confirm="Disconnect {{ $label }}?" data-confirm-detail="Stock and orders stop syncing until you connect again." data-confirm-button="Disconnect">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="text-sm font-medium text-reorder underline-offset-4 hover:underline">Disconnect {{ $label }}</button>

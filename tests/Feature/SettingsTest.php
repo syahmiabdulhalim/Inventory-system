@@ -50,7 +50,7 @@ class SettingsTest extends TestCase
     public function test_stock_settings_change_the_double_click_guard_and_notes(): void
     {
         $this->save('stock', ['stock_repeat_seconds' => 61])->assertSessionHasErrors('stock_repeat_seconds');
-        $this->save('stock', ['stock_repeat_seconds' => 0, 'stock_note_for_damaged' => 0, 'stock_note_for_count' => 1])
+        $this->save('stock', ['stock_repeat_seconds' => 0, 'stock_note_for_damaged' => 0, 'stock_note_for_count' => 1, 'stock_cycle_per_day' => 15, 'stock_cycle_every_days' => 90, 'stock_dead_after_days' => 90])
             ->assertSessionHas('status', 'Stock settings saved.');
 
         $sell = fn () => $this->post(route('products.movements.store', $this->pen), ['reason' => 'sold', 'amount' => 1]);
@@ -86,7 +86,7 @@ class SettingsTest extends TestCase
         config(['services.shopee.partner_id' => null, 'services.shopee.partner_key' => null]);
         $this->assertFalse(app(ShopeeClient::class)->enabled());
 
-        $this->save('marketplaces', ['services_shopee_partner_id' => '2001', 'services_shopee_partner_key' => 'very-secret-key'])->assertSessionHasNoErrors();
+        $this->save('marketplaces', ['marketplaces_buffer' => 0, 'services_shopee_partner_id' => '2001', 'services_shopee_partner_key' => 'very-secret-key'])->assertSessionHasNoErrors();
 
         $this->assertTrue(app(ShopeeClient::class)->enabled());
         $this->assertSame('very-secret-key', config('services.shopee.partner_key'));
@@ -94,9 +94,9 @@ class SettingsTest extends TestCase
         $this->get(route('settings.show', 'marketplaces'))->assertSee('2001')->assertDontSee('very-secret-key')->assertSee('Remove the saved one');
 
         // Leaving a secret empty keeps it; the remove box clears it.
-        $this->save('marketplaces', ['services_shopee_partner_id' => '2001', 'services_shopee_partner_key' => '']);
+        $this->save('marketplaces', ['marketplaces_buffer' => 0, 'services_shopee_partner_id' => '2001', 'services_shopee_partner_key' => '']);
         $this->assertSame('very-secret-key', Settings::get('services.shopee.partner_key'));
-        $this->save('marketplaces', ['services_shopee_partner_id' => '2001', 'clear_services_shopee_partner_key' => 1]);
+        $this->save('marketplaces', ['marketplaces_buffer' => 0, 'services_shopee_partner_id' => '2001', 'clear_services_shopee_partner_key' => 1]);
         $this->assertFalse(Settings::isSaved('services.shopee.partner_key'));
     }
 

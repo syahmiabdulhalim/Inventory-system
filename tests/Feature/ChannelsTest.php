@@ -8,6 +8,7 @@ use App\Models\Products\Product;
 use App\Models\Stock\StockMovement;
 use App\Models\User;
 use App\Services\Channels\LazadaClient;
+use App\Support\Settings;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -154,5 +155,18 @@ class ChannelsTest extends TestCase
 
         $this->assertSame('shopee-2', $shopee->fresh()->access_token);
         $this->assertTrue($shopee->fresh()->access_expires_at->isAfter(now()->addHours(3)));
+    }
+
+    public function test_marketplaces_get_stock_less_the_buffer_and_a_new_buffer_goes_out_at_once(): void
+    {
+        $this->connect('shopee');
+        Settings::set(['marketplaces.buffer' => 3]);
+        $this->post(route('products.movements.store', $this->pen), ['reason' => 'sold', 'amount' => 2]);
+        $stock = fn () => collect($this->sent('update_stock'))->map(fn ($push) => $push->data()['stock_list'][0]['seller_stock'][0]['stock'])->all();
+        $this->assertSame([5], $stock()); // 8 here, 3 kept back
+
+        $this->put(route('settings.update', 'marketplaces'), ['marketplaces_buffer' => 9])->assertSessionHasNoErrors();
+        // Every listing goes out again: PEN 8 − 9 stops at 0, the other product 10 − 9 = 1.
+        $this->assertSame([5, 0, 1], $stock());
     }
 }

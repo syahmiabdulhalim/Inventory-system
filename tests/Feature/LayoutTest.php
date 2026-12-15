@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Branches\Branch;
+use App\Models\Products\Product;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,5 +53,21 @@ class LayoutTest extends TestCase
         // The products page has its own search box, so the header one hides there.
         $this->get(route('products.index'))->assertSee('relative hidden max-w-md flex-1"', false)
             ->assertDontSee('<span class="sr-only">Search products or scan a barcode</span>', false);
+    }
+
+    public function test_deeper_pages_show_the_way_back(): void
+    {
+        $this->actingAs(User::factory()->create(['branch_id' => Branch::sole()->id])->assignRole('admin'));
+        $this->post(route('products.store'), ['name' => 'Pen', 'sku' => 'PEN', 'quantity' => 1, 'low_stock_threshold' => 0, 'price' => 3]);
+        $pen = Product::sole();
+        $crumb = fn (string $url, string $label) => '<a href="'.$url.'" class="flex max-w-[14rem] items-center truncate';
+
+        $this->get(route('dashboard'))->assertSeeInOrder(['aria-label="Breadcrumb"', 'aria-current="page"', 'Dashboard'], false);
+        $this->get(route('products.index'))->assertSeeInOrder(['aria-label="Breadcrumb"', 'href="'.route('dashboard').'"', 'Dashboard', 'aria-current="page"', 'Products'], false);
+        $this->get(route('products.show', $pen))
+            ->assertSeeInOrder(['href="'.route('dashboard').'"', $crumb(route('products.index'), 'Products'), 'Products', 'aria-current="page"', 'Pen'], false);
+        $this->get(route('products.edit', $pen))
+            ->assertSeeInOrder(['Products', $crumb(route('products.show', $pen), 'Pen'), 'Pen', 'aria-current="page"', 'Edit product'], false);
+        $this->get(route('reports.dead-stock'))->assertSeeInOrder(['aria-label="Breadcrumb"', 'Reports', 'Not selling'], false);
     }
 }

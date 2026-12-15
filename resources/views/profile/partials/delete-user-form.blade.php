@@ -2,7 +2,7 @@
     <h2 id="delete-heading" class="font-semibold">Delete account</h2>
     <p class="mt-1 text-sm text-steel">You will be signed out and can't sign in again. Stock changes you made stay in the history, shown as "Deleted user".</p>
 
-    <form method="post" action="{{ route('profile.destroy') }}" class="mt-4 space-y-5" onsubmit="return confirm('Delete your account? This cannot be undone.')">
+    <form method="post" action="{{ route('profile.destroy') }}" class="mt-4 space-y-5" data-confirm="Delete your account?" data-confirm-detail="This cannot be undone." data-confirm-button="Delete account">
         @csrf
         @method('delete')
 

@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Branches\Branch;
 use App\Models\Stock\Stock;
 use App\Models\Stock\StockTake;
+use App\Services\Stock\CycleCount;
+use App\Support\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -17,15 +19,28 @@ use Illuminate\Validation\ValidationException;
  */
 class StockTakeController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, CycleCount $cycle)
     {
+        $branch = Branch::currentOrFail();
+
         return view('stock-takes.index', [
+            // No "count what's due" while the branch is already counting.
+            'due' => $request->user()->can('stock_takes.manage') && ! StockTake::where('branch_id', $branch->id)->where('status', 'counting')->exists()
+                ? $cycle->due($branch, (int) Settings::get('stock.cycle_per_day'))->count() : 0,
             'takes' => StockTake::visibleTo($request->user())->with('branch', 'user')
                 ->withCount(['lines', 'lines as counted_count' => fn ($query) => $query->whereNotNull('counted'),
                     'lines as differences_count' => fn ($query) => $query->whereNotNull('counted')->whereColumn('counted', '!=', 'expected')])
                 ->latest('id')->paginate(20),
-            'branch' => Branch::currentOrFail(),
+            'branch' => $branch,
         ]);
+    }
+
+    /** Today's count: only the products due (see CycleCount). */
+    public function cycle(Request $request, CycleCount $cycle)
+    {
+        $take = $cycle->start(Branch::currentOrFail(), $request->user());
+
+        return redirect()->route('stock-takes.show', $take)->with('status', $take->number().' started with the '.$take->lines()->count().' products due. Count them, then apply.');
     }
 
     public function store(Request $request)
@@ -134,6 +149,9 @@ class StockTakeController extends Controller
                 // Stock moved since the line was counted: keep those moves, add only the difference found.
                 $stock->record('count', max(0, $stock->fresh()->quantity + $line->difference()), $request->user(), 'Stock take '.$take->number());
             }
+            // Counted and matching is counted too: the daily counts leave these alone for a while.
+            Stock::where('branch_id', $take->branch_id)->whereIn('product_id', $take->lines()->whereNotNull('counted')->select('product_id'))
+                ->update(['counted_at' => now()]);
             $take->update(['status' => 'applied', 'applied_by' => $request->user()->id, 'applied_at' => now()]);
 
             return $lines->count();

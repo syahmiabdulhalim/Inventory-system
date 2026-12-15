@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\PurchaseOrderMail;
 use App\Models\Branches\Branch;
 use App\Models\Products\Product;
 use App\Models\Purchasing\PurchaseOrder;
@@ -9,6 +10,7 @@ use App\Models\Purchasing\Supplier;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class PurchasingTest extends TestCase
@@ -169,5 +171,34 @@ class PurchasingTest extends TestCase
         $response = $this->get(route('purchase-orders.pdf', $order))->assertOk();
         $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
         $this->assertStringContainsString($order->number().'.pdf', $response->headers->get('Content-Disposition'));
+    }
+
+    public function test_ordering_emails_the_pdf_to_the_supplier_when_ticked(): void
+    {
+        Mail::fake();
+        $line = [['product_id' => $this->pen->id, 'quantity' => 4, 'unit_cost' => 1]];
+
+        // No email on the supplier: ordered all the same, with a note why nothing went.
+        $this->post(route('purchase-orders.store'), ['supplier_id' => $this->supplier->id, 'branch_id' => $this->main->id, 'action' => 'order', 'email' => 1, 'lines' => $line])
+            ->assertSessionHasErrors(['email' => 'Ali Trading has no email address. Add one to the supplier, or send the PDF yourself.']);
+        $this->assertSame('ordered', PurchaseOrder::sole()->status);
+        Mail::assertNothingSent();
+
+        $this->supplier->update(['email' => 'orders@ali.test']);
+        $this->order($line); // not ticked
+        Mail::assertNothingSent();
+
+        $draft = $this->order($line, ['action' => 'draft']);
+        $this->post(route('purchase-orders.status', $draft), ['to' => 'ordered', 'email' => 1])->assertSessionHasNoErrors()
+            ->assertSessionHas('status', $draft->number().' marked as ordered. Emailed to orders@ali.test.');
+        Mail::assertSent(PurchaseOrderMail::class, fn (PurchaseOrderMail $mail) => $mail->hasTo('orders@ali.test') && $mail->hasReplyTo($this->admin->email)
+            && $mail->order->is($draft) && count($mail->attachments()) === 1);
+        $this->assertSame('orders@ali.test', $draft->fresh()->emailed_to);
+        $this->get(route('purchase-orders.show', $draft))->assertSee('Emailed to orders@ali.test')->assertSee('Send again');
+
+        $this->post(route('purchase-orders.email', $draft))->assertSessionHas('status', $draft->number().' emailed to orders@ali.test.');
+        Mail::assertSentCount(2);
+        $staff = User::factory()->create(['branch_id' => $this->main->id])->assignRole('staff');
+        $this->actingAs($staff)->post(route('purchase-orders.email', $draft))->assertForbidden();
     }
 }

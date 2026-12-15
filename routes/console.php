@@ -9,6 +9,7 @@ use App\Services\Channels\ChannelSync;
 use App\Services\Purchasing\MorningReport;
 use App\Services\Purchasing\Reorder;
 use App\Services\Shopify\ShopifyClient;
+use App\Services\Stock\CycleCount;
 use App\Services\Walmart\WalmartClient;
 use App\Services\Walmart\WalmartSync;
 use App\Support\Settings;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Validation\ValidationException;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -131,6 +133,30 @@ Artisan::command('inventory:morning', function (MorningReport $report) {
 
 // After inventory:reorder, so the summary counts this morning's drafts.
 Schedule::command('inventory:morning')->dailyAt('07:00')->timezone(config('app.shop_timezone'))->withoutOverlapping();
+
+Artisan::command('inventory:cycle-count', function (CycleCount $cycle) {
+    if (! Settings::get('stock.cycle_daily')) {
+        return $this->info('Daily counts are off (Settings, Stock).');
+    }
+    foreach (Branch::all() as $branch) {
+        try {
+            $take = $cycle->start($branch, null);
+        } catch (ValidationException $e) {
+            $this->line(collect($e->errors())->flatten()->first());
+
+            continue;
+        }
+        $lines = $take->lines()->count();
+        // The people who count there; owners see it on the Stock take page.
+        Notification::send(User::permission('stock_takes.view')->where('branch_id', $branch->id)->get(), new Alert(
+            "Today's count at {$branch->name}", "{$lines} ".str('product')->plural($lines).' to count. Scan or search each one and type what is on the shelf.',
+            route('stock-takes.show', $take), 'info'));
+        $this->info("{$branch->name}: {$take->number()} with {$lines} products.");
+    }
+})->purpose('Start a small stock take of the products due at each branch (see Settings, Stock)');
+
+// After the reorder job, before the shop opens.
+Schedule::command('inventory:cycle-count')->dailyAt('06:30')->timezone(config('app.shop_timezone'))->withoutOverlapping();
 
 // Read alerts older than 90 days are not needed any more.
 Schedule::call(fn () => DB::table('notifications')->whereNotNull('read_at')->where('read_at', '<', now()->subDays(90))->delete())

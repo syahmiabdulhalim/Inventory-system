@@ -37,7 +37,7 @@ class WalmartController extends Controller
 
                     return [
                         'stock' => $stock,
-                        'differs' => $stock->walmart_quantity !== null && $stock->walmart_quantity !== $stock->quantity,
+                        'differs' => $stock->walmart_quantity !== null && $stock->walmart_quantity !== Stock::forSale($stock->quantity),
                         'daysLeft' => $perDay > 0 ? (int) floor($stock->quantity / $perDay) : null,
                     ];
                 })

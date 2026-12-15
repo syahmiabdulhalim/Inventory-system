@@ -1,5 +1,14 @@
+{{-- In the pop-out (X-Popout) the product is only looked at: no stock forms, and a link to the full page to change stock. --}}
+@php
+    $popout = request()->hasHeader('X-Popout');
+@endphp
 <x-shop-layout :title="$product->name">
     <x-slot:actions>
+        @if ($popout)
+            @can('stock.manage')
+                <a href="{{ route('products.show', $product) }}" class="rounded-lg border border-steel bg-white px-4 py-2.5 text-sm font-semibold hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">Change stock</a>
+            @endcan
+        @endif
         @can('products.manage')
             <x-shop-button :href="route('products.edit', $product)" data-popout-page="form">Edit product</x-shop-button>
         @endcan
@@ -7,7 +16,21 @@
 
     <x-panel aria-label="Stock">
         <div class="flex flex-col gap-5 sm:flex-row">
-            <x-product-photo :product="$product" class="h-44 w-full !bg-mist sm:w-44 {{ $product->photo ? '' : '!hidden sm:!flex' }}" />
+            <div class="shrink-0 sm:w-44">
+                @if ($product->photo)
+                    <a href="{{ asset('storage/'.$product->photo) }}" target="_blank" rel="noopener"><x-product-photo :product="$product" class="h-44 w-full !bg-mist" /><span class="sr-only">Open the photo</span></a>
+                @else
+                    <x-product-photo :product="$product" class="h-44 w-full !bg-mist max-sm:!hidden" />
+                @endif
+                @if ($product->photos->isNotEmpty())
+                    <ul class="mt-2 grid grid-cols-4 gap-1.5" aria-label="More photos">
+                        @foreach ($product->photos as $photo)
+                            <li><a href="{{ asset('storage/'.$photo->path) }}" target="_blank" rel="noopener" class="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">
+                                <img src="{{ asset('storage/'.$photo->path) }}" alt="Photo {{ $loop->iteration + 1 }} of {{ $product->name }}" loading="lazy" class="aspect-square w-full rounded-md bg-mist object-cover"></a></li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
             <div class="flex min-w-0 flex-1 flex-col items-start">
                 <x-stock-status :product="$product" />
                 <p class="mt-3 break-words text-steel">SKU {{ $product->sku }}{{ $product->barcode ? ', barcode '.$product->barcode : '' }}, {{ App\Support\Settings::money($product->price) }}@if ($product->cost_price !== null && auth()->user()->can('costs.view')), cost {{ App\Support\Settings::money($product->cost_price) }}@endif</p>
@@ -30,8 +53,8 @@
         </div>
     </x-panel>
 
-    <div class="grid items-start gap-3 md:grid-cols-2">
-        @can('stock.manage')
+    <div @class(['grid items-start gap-3', 'md:grid-cols-2' => ! $popout])>
+        @if (! $popout && auth()->user()->can('stock.manage'))
             {{-- On phones the panels join the page grid so History can come before label printing. --}}
             <div class="max-md:contents md:space-y-3">
                 <x-panel aria-labelledby="record-heading">
@@ -44,7 +67,7 @@
                                 ->mapWithKeys(fn ($r) => ['custom:'.$r->id => [$r->name, $r->direction === 'in' ? '+' : '-']]));
                         $sign = ['+' => '+', '-' => '−', '=' => '='];
                     @endphp
-                    <form action="{{ route('products.movements.store', $product) }}" method="POST" class="mt-4 space-y-5"
+                    <form action="{{ route('products.movements.store', $product) }}" method="POST" enctype="multipart/form-data" class="mt-4 space-y-5"
                         x-data="{ reason: @js(old('reason', '')), amount: @js((string) old('amount', '')), now: {{ $product->quantity }}, effects: @js($reasons->map(fn ($r) => $r[1])) }">
                         @csrf
                         <fieldset @error('reason') aria-describedby="reason-error" @enderror>
@@ -71,6 +94,11 @@
                             :class="after < 0 ? 'text-reorder' : 'text-ink'"
                             x-text="after < 0 ? 'Only ' + now + ' in stock. Check the amount, or record a stock count first.' : 'Stock goes from ' + now + ' to ' + after + '.'"></p>
                         <x-product-field name="note" label="Note" hint="Needed for damaged or lost, when a count changes the number, and for some of your own reasons." maxlength="255" />
+                        {{-- Proof for stock that goes out other than a sale; capture opens the phone camera. --}}
+                        <div x-show="effects[reason] === '-' && reason !== 'sold'" x-cloak>
+                            <x-product-field name="photo" :label="App\Support\Settings::get('stock.photo_for_damaged') ? 'Photo of the damage' : 'Photo (optional)'" type="file"
+                                hint="Take one with the phone camera. Only people who see this branch can open it." accept="image/jpeg,image/png,image/webp" capture="environment" data-photos />
+                        </div>
                         <x-shop-button>Record change</x-shop-button>
                     </form>
                 </x-panel>
@@ -118,7 +146,7 @@
                     </form>
                 </x-panel>
             </div>
-        @endcan
+        @endif
 
         <x-panel aria-labelledby="history-heading">
             <h2 id="history-heading" class="font-semibold">History</h2>

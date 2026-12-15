@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Branches\Branch;
 use App\Models\Stock\Stock;
 use App\Models\Stock\StockMovement;
+use App\Services\Stock\DeadStock;
 use App\Support\Settings;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -53,6 +54,28 @@ class ReportController extends Controller
             }
             fclose($out);
         }, $name, ['Content-Type' => 'text/csv']);
+    }
+
+    /** Products with stock and no sale for a while, and where else they sell. */
+    public function deadStock(Request $request, DeadStock $dead)
+    {
+        $validated = $request->validate([
+            'days' => ['nullable', 'integer', Rule::in(DeadStock::DAYS)],
+            'branch' => ['nullable', 'string', 'max:20'],
+        ]);
+        $days = (int) ($validated['days'] ?? Settings::get('stock.dead_after_days'));
+        $branches = $this->branches($request, $validated['branch'] ?? null);
+        // Only people who see every branch are shown another branch's sales.
+        $rows = $dead->rows($branches, $days, $request->user()->seesAllBranches() ? Branch::all() : collect());
+
+        return view('reports.dead-stock', [
+            'rows' => $rows,
+            'days' => $days,
+            'branchChoice' => $branches->count() > 1 ? 'all' : (string) $branches->first()->id,
+            'branchLabel' => $branches->count() > 1 ? 'All branches' : $branches->first()->name,
+            'branchOptions' => $request->user()->seesAllBranches() ? Branch::orderBy('name')->get() : null,
+            'showCost' => $request->user()->can('costs.view'),
+        ]);
     }
 
     private function report(Request $request): array

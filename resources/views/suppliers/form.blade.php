@@ -64,7 +64,7 @@
                 <x-panel aria-labelledby="remove-heading">
                     <h2 id="remove-heading" class="font-semibold text-reorder">Remove this supplier</h2>
                     <p class="mt-1 text-sm text-steel">Its past orders are kept. Its products stay, with no supplier set.</p>
-                    <form action="{{ route('suppliers.destroy', $supplier) }}" method="POST" class="mt-3" onsubmit="return confirm(@js('Remove '.$supplier->name.'?'))">
+                    <form action="{{ route('suppliers.destroy', $supplier) }}" method="POST" class="mt-3" data-confirm="Remove {{ $supplier->name }}?" data-confirm-detail="Its past orders are kept. Its products stay, without a supplier." data-confirm-button="Remove supplier">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="rounded-lg border border-reorder px-4 py-2 text-sm font-semibold text-reorder hover:bg-reorder hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-reorder">Remove {{ $supplier->name }}</button>

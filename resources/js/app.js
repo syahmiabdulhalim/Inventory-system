@@ -17,6 +17,40 @@ document.addEventListener('click', (event) => {
 });
 document.querySelectorAll('dialog[data-popout][data-open]').forEach((dialog) => dialog.showModal());
 
+// Ask before something that can't be undone: a form with data-confirm="Delete Bricks?" shows the confirm dialog first.
+// Optional: data-confirm-detail (what happens), data-confirm-button (the button's words), data-confirm-tone="go" (green, not red).
+// Capture phase, so it runs before the double-click guard below disables the buttons.
+const confirmDialog = document.getElementById('confirm-dialog');
+let confirmed = null;
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!confirmDialog || !form.dataset.confirm) return;
+    if (form.dataset.confirmed) {
+        delete form.dataset.confirmed;
+        return;
+    }
+    event.preventDefault();
+    const ok = confirmDialog.querySelector('[data-confirm-ok]');
+    confirmDialog.querySelector('[data-confirm-title]').textContent = form.dataset.confirm;
+    confirmDialog.querySelector('[data-confirm-detail]').textContent = form.dataset.confirmDetail ?? '';
+    ok.textContent = form.dataset.confirmButton ?? 'Delete';
+    ok.dataset.tone = form.dataset.confirmTone ?? 'danger';
+    confirmDialog.querySelector('[data-confirm-icon]').hidden = ok.dataset.tone === 'go';
+    confirmed = () => {
+        form.dataset.confirmed = '1';
+        form.requestSubmit(event.submitter);
+    };
+    confirmDialog.showModal();
+}, true);
+confirmDialog?.querySelector('[data-confirm-ok]').addEventListener('click', () => {
+    const go = confirmed;
+    confirmDialog.close();
+    go?.();
+});
+confirmDialog?.addEventListener('close', () => {
+    confirmed = null;
+});
+
 // Add, view and edit pages (links with data-popout-page) open over the list instead of leaving it.
 // The link stays a real page: middle-click, no JavaScript, or a save that fails (the server shows the full page with the errors).
 const pagePopout = document.getElementById('page-popout');
@@ -32,7 +66,8 @@ document.addEventListener('click', async (event) => {
     const link = event.target.closest('a[data-popout-page]');
     if (!link || !pagePopout || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    const response = await fetch(link.href, { headers: { Accept: 'text/html' } }).catch(() => null);
+    // X-Popout: the page leaves out its forms when it is only being looked at (a product's view shows no stock forms).
+    const response = await fetch(link.href, { headers: { Accept: 'text/html', 'X-Popout': '1' } }).catch(() => null);
     const page = response?.ok && !response.redirected ? new DOMParser().parseFromString(await response.text(), 'text/html') : null;
     const body = page?.querySelector('[data-page-body]');
     if (!body) {
@@ -164,3 +199,37 @@ if (bell && toastArea) {
     };
     setInterval(check, 60000);
 }
+
+// Photo inputs (data-photos): big camera photos are made smaller before they are sent, and shown before saving.
+// The server still checks every file; this only saves data and stops "too big" errors from phones.
+const shrink = (file) => new Promise((resolve) => {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return resolve(file); // PDFs and others go as they are
+    const image = new Image();
+    image.onload = () => {
+        URL.revokeObjectURL(image.src);
+        const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+        if (scale === 1 && file.size < 1_500_000) return resolve(file);
+        const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => resolve(blob ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file), 'image/jpeg', 0.85);
+    };
+    image.onerror = () => resolve(file);
+    image.src = URL.createObjectURL(file);
+});
+document.addEventListener('change', async (event) => {
+    const input = event.target.closest('input[type=file][data-photos]');
+    if (!input?.files.length) return;
+    const files = await Promise.all([...input.files].map(shrink));
+    const list = new DataTransfer();
+    files.forEach((file) => list.items.add(file));
+    input.files = list.files;
+    let preview = input.parentElement.querySelector('[data-photo-preview]');
+    if (!preview) {
+        preview = Object.assign(document.createElement('div'), { className: 'mt-2 flex flex-wrap gap-2' });
+        preview.dataset.photoPreview = '';
+        input.after(preview);
+    }
+    preview.replaceChildren(...files.map((file) => file.type.startsWith('image/')
+        ? Object.assign(document.createElement('img'), { src: URL.createObjectURL(file), alt: 'New: ' + file.name, className: 'h-16 w-16 rounded-md bg-mist object-cover' })
+        : Object.assign(document.createElement('span'), { textContent: file.name, className: 'rounded-md bg-mist px-2 py-1 text-sm' })));
+});

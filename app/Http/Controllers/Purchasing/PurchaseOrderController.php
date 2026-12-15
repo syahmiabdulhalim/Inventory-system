@@ -6,12 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\Branches\Branch;
 use App\Models\Products\Product;
 use App\Models\Purchasing\PurchaseOrder;
+use App\Models\Purchasing\PurchaseOrderFile;
 use App\Models\Purchasing\Supplier;
 use App\Services\Purchasing\Reorder;
+use App\Services\Stock\Rebalance;
 use App\Support\Settings;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\Upload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -21,17 +24,19 @@ use Illuminate\Validation\ValidationException;
  */
 class PurchaseOrderController extends Controller
 {
-    private const TABS = ['open' => 'Open', 'received' => 'Finished', 'cancelled' => 'Cancelled', 'all' => 'All'];
+    private const TABS = ['open' => 'Open', 'late' => 'Late', 'received' => 'Finished', 'cancelled' => 'Cancelled', 'all' => 'All'];
 
-    public function index(Request $request)
+    public function index(Request $request, Rebalance $rebalance)
     {
         $filters = $request->validate(['tab' => ['nullable', Rule::in(array_keys(self::TABS))], 'search' => 'nullable|string|max:100']);
         $tab = $filters['tab'] ?? 'open';
         $search = trim($filters['search'] ?? '');
 
         $orders = PurchaseOrder::visibleTo($request->user())->with('supplier', 'branch', 'lines')
+            ->when($tab === 'late', fn ($query) => $query->late())
             ->when($tab !== 'all', fn ($query) => $query->whereIn('status', match ($tab) {
                 'open' => ['draft', 'ordered', 'partial'],
+                'late' => ['ordered', 'partial'],
                 'received' => ['received', 'closed'],
                 'cancelled' => ['cancelled'],
             }))
@@ -43,7 +48,11 @@ class PurchaseOrderController extends Controller
             })
             ->latest('id')->paginate(20)->withQueryString();
 
-        return view('purchase-orders.index', ['orders' => $orders, 'tab' => $tab, 'tabs' => self::TABS, 'search' => $search]);
+        $user = $request->user();
+        // Only moves this person can make: someone kept to one branch gives from theirs.
+        $moves = $user->can('stock.manage') ? $rebalance->suggestions($user->seesAllBranches() ? null : Branch::current()) : collect();
+
+        return view('purchase-orders.index', ['orders' => $orders, 'tab' => $tab, 'tabs' => self::TABS, 'search' => $search, 'moves' => $moves]);
     }
 
     /** ?supplier=ID starts with that supplier; ?reorder=1 fills in what is at or below its reorder point. */
@@ -98,8 +107,7 @@ class PurchaseOrderController extends Controller
             return $order;
         });
 
-        return redirect()->route('purchase-orders.show', $order)
-            ->with('status', $order->number().($order->status === 'ordered' ? ' saved as ordered.' : ' saved as a draft. Mark it as ordered when you send it.'));
+        return $this->sent($request, $order, $order->number().($order->status === 'ordered' ? ' saved as ordered.' : ' saved as a draft. Mark it as ordered when you send it.'));
     }
 
     public function show(Request $request, PurchaseOrder $purchaseOrder)
@@ -148,9 +156,112 @@ class PurchaseOrderController extends Controller
 
         $purchaseOrder->update(['status' => $to] + ($to === 'ordered' ? ['ordered_at' => now()] : []));
 
-        return redirect()->route('purchase-orders.show', $purchaseOrder)->with('status', $purchaseOrder->number().' '.[
+        return $this->sent($request, $purchaseOrder, $purchaseOrder->number().' '.[
             'ordered' => 'marked as ordered.', 'closed' => 'closed. The missing items are no longer expected.', 'cancelled' => 'cancelled.',
         ][$to]);
+    }
+
+    /** Asks the supplier when a late order will come. */
+    public function chase(Request $request, PurchaseOrder $purchaseOrder)
+    {
+        $this->authorizeView($request, $purchaseOrder);
+        abort_unless($purchaseOrder->isLate(), 409);
+        $error = $purchaseOrder->load('supplier', 'branch', 'lines.product')->emailToSupplier($request->user(), late: true);
+        $back = redirect()->route('purchase-orders.show', $purchaseOrder);
+
+        return $error ? $back->withErrors(['email' => $error]) : $back->with('status', 'Asked '.$purchaseOrder->supplier->name.' when '.$purchaseOrder->number().' will arrive.');
+    }
+
+    /** Adds the supplier's invoice or delivery order: buyers, and the people who receive the goods. */
+    public function attach(Request $request, PurchaseOrder $purchaseOrder)
+    {
+        $this->authorizeView($request, $purchaseOrder);
+        abort_unless($request->user()->can('purchase_orders.manage') || $request->user()->can('stock.manage'), 403);
+        $request->validate($this->fileRules($purchaseOrder, true), $this->fileMessages());
+        $added = $this->storeFiles($request, $purchaseOrder);
+
+        return redirect()->route('purchase-orders.show', $purchaseOrder)->with('status', $added.' '.str('file')->plural($added).' added.');
+    }
+
+    public function file(Request $request, PurchaseOrder $purchaseOrder, PurchaseOrderFile $file)
+    {
+        $this->authorizeView($request, $purchaseOrder);
+
+        // Photos open in the browser; PDFs download, as a PDF can carry scripts.
+        return Upload::show($file->path, $file->name, $file->isImage());
+    }
+
+    public function detach(Request $request, PurchaseOrder $purchaseOrder, PurchaseOrderFile $file)
+    {
+        $this->authorizeView($request, $purchaseOrder);
+        $file->delete();
+        Storage::disk('local')->delete($file->path);
+
+        return redirect()->route('purchase-orders.show', $purchaseOrder)->with('status', "{$file->name} removed.");
+    }
+
+    private function fileRules(PurchaseOrder $order, bool $required): array
+    {
+        return [
+            'files' => [$required ? 'required' : 'nullable', 'array', 'max:10', function ($attribute, $value, $fail) use ($order) {
+                if ($order->files()->count() + count($value) > PurchaseOrderFile::MAX) {
+                    $fail('An order can keep '.PurchaseOrderFile::MAX.' files. Remove some first.');
+                }
+            }],
+            'files.*' => 'file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
+        ];
+    }
+
+    private function fileMessages(): array
+    {
+        return [
+            'files.required' => 'Choose a photo or PDF first.',
+            'files.max' => 'Add at most 10 files at a time.',
+            'files.*.mimes' => 'Only photos (JPG, PNG, WebP) and PDFs can go here.',
+            'files.*.max' => 'Each file can be up to 5 MB.',
+        ];
+    }
+
+    /** Stores the uploads under random names; the name people gave the file is only shown. @return int how many */
+    private function storeFiles(Request $request, PurchaseOrder $order): int
+    {
+        foreach ($request->file('files', []) as $upload) {
+            $order->files()->create([
+                'user_id' => $request->user()->id,
+                'path' => $upload->store('purchase-orders', 'local'),
+                'name' => str($upload->getClientOriginalName())->replaceMatches('/[^\pL\pN ._()-]+/u', '_')->limit(150, '')->toString() ?: 'file',
+                'mime' => $upload->getMimeType(),
+                'size' => $upload->getSize(),
+            ]);
+        }
+
+        return count($request->file('files', []));
+    }
+
+    /** Send again, or for the first time on an order marked as ordered without it. */
+    public function email(Request $request, PurchaseOrder $purchaseOrder)
+    {
+        $this->authorizeView($request, $purchaseOrder);
+        abort_unless($purchaseOrder->isOpen(), 409, 'Only orders still waiting for goods are emailed. Reload the page.');
+        $error = $purchaseOrder->emailToSupplier($request->user());
+
+        $back = redirect()->route('purchase-orders.show', $purchaseOrder);
+
+        return $error ? $back->withErrors(['email' => $error]) : $back->with('status', $purchaseOrder->number().' emailed to '.$purchaseOrder->emailed_to.'.');
+    }
+
+    /** After saving: emails the order when it was just ordered and "email it" was ticked. */
+    private function sent(Request $request, PurchaseOrder $order, string $status)
+    {
+        $error = null;
+        if ($order->status === 'ordered' && $request->boolean('email')) {
+            $error = $order->emailToSupplier($request->user());
+            $status .= $error ? '' : ' Emailed to '.$order->emailed_to.'.';
+        }
+
+        $back = redirect()->route('purchase-orders.show', $order)->with('status', $status);
+
+        return $error ? $back->withErrors(['email' => $error]) : $back;
     }
 
     /**
@@ -164,7 +275,9 @@ class PurchaseOrderController extends Controller
             'receive' => 'required|array',
             'receive.*' => 'nullable|integer|min:0|max:1000000',
             'note' => 'nullable|string|max:255',
-        ], [], ['receive.*' => 'amount']);
+            // The delivery order can come in with the goods.
+            ...$this->fileRules($purchaseOrder, false),
+        ], $this->fileMessages(), ['receive.*' => 'amount']);
 
         $arrived = DB::transaction(function () use ($purchaseOrder, $validated, $request) {
             $order = PurchaseOrder::lockForUpdate()->findOrFail($purchaseOrder->id);
@@ -210,6 +323,8 @@ class PurchaseOrderController extends Controller
             return $arrived;
         });
 
+        $this->storeFiles($request, $purchaseOrder);
+
         return redirect()->route('purchase-orders.show', $purchaseOrder)
             ->with('status', number_format($arrived).' '.str('item')->plural($arrived).' added to '.$purchaseOrder->branch->name.'.');
     }
@@ -233,8 +348,7 @@ class PurchaseOrderController extends Controller
         $this->authorizeView($request, $purchaseOrder);
         $purchaseOrder->load('supplier', 'branch', 'user', 'lines.product');
 
-        return Pdf::loadView('purchase-orders.pdf', ['order' => $purchaseOrder])->setPaper('a4')
-            ->setOption('isFontSubsettingEnabled', true)->download($purchaseOrder->number().'.pdf');
+        return $purchaseOrder->pdf()->download($purchaseOrder->number().'.pdf');
     }
 
     private function validated(Request $request, bool $isNew): array

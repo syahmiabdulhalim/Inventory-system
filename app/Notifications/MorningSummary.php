@@ -35,6 +35,14 @@ class MorningSummary extends Notification implements ShouldQueue
 
         $mail->line('**Waiting for you:** '.$n($s['drafts'], 'draft order').' to check and send, '.$n($s['counts'], 'stock take').' still open.');
 
+        if ($s['moves'] ?? 0) {
+            $mail->line('**Move before you buy:** '.$n($s['moves'], 'product').' can come from another branch that has spare (Purchase orders).');
+        }
+
+        if ($s['dead']['products'] ?? 0) {
+            $mail->line('**Not selling:** '.$n($s['dead']['products'], 'product').' ('.$n($s['dead']['units'], 'unit').") with no sale in {$s['dead']['days']} days. See Reports, Not selling.");
+        }
+
         if ($s['late']) {
             $mail->line('**Late deliveries:**');
             foreach ($s['late'] as $order) {

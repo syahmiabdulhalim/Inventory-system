@@ -80,7 +80,7 @@ class WalmartSync
             }
         }
 
-        return $stocks->filter(fn (Stock $stock) => $stock->walmart_quantity !== null && $stock->walmart_quantity !== $stock->quantity)->count();
+        return $stocks->filter(fn (Stock $stock) => $stock->walmart_quantity !== null && $stock->walmart_quantity !== Stock::forSale($stock->quantity))->count();
     }
 
     /** Notes why a line was not counted, and alerts people the first time only (it is retried every 15 minutes). */

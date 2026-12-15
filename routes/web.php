@@ -42,9 +42,21 @@ Route::middleware('auth')->group(function () {
         ->middlewareFor(['index', 'show'], 'can:products.view')
         ->middlewareFor(['create', 'store', 'edit', 'update', 'destroy'], 'can:products.manage');
     Route::get('/products/{product}/labels', [ProductController::class, 'labels'])->middleware('can:products.view')->name('products.labels');
+    Route::middleware('can:products.manage')->group(function () {
+        Route::post('/products/{product}/photos/{photo}/main', [ProductController::class, 'mainPhoto'])->scopeBindings()->name('products.photos.main');
+        Route::delete('/products/{product}/photos/{photo}', [ProductController::class, 'destroyPhoto'])->scopeBindings()->name('products.photos.destroy');
+    });
+    Route::get('/movements/{movement}/photo', [StockMovementController::class, 'photo'])->middleware('can:products.view')->name('movements.photo');
+    // Invoices and delivery orders: buyers and the people who receive can add them.
+    Route::middleware('can:purchase_orders.view')->group(function () {
+        Route::post('/purchase-orders/{purchase_order}/files', [PurchaseOrderController::class, 'attach'])->name('purchase-orders.files.store');
+        Route::get('/purchase-orders/{purchase_order}/files/{file}', [PurchaseOrderController::class, 'file'])->scopeBindings()->name('purchase-orders.files.show');
+        Route::delete('/purchase-orders/{purchase_order}/files/{file}', [PurchaseOrderController::class, 'detach'])->scopeBindings()->middleware('can:purchase_orders.manage')->name('purchase-orders.files.destroy');
+    });
     Route::middleware('can:stock.manage')->group(function () {
         Route::post('/products/{product}/movements', [StockMovementController::class, 'store'])->name('products.movements.store');
         Route::post('/products/{product}/transfers', [StockMovementController::class, 'transfer'])->name('products.transfers.store');
+        Route::post('/stock/moves', [StockMovementController::class, 'move'])->name('stock.moves.store');
         // Receiving changes stock, so it needs stock changes as well as seeing the order.
         Route::post('/purchase-orders/{purchase_order}/receive', [PurchaseOrderController::class, 'receive'])->middleware('can:purchase_orders.view')->name('purchase-orders.receive');
     });
@@ -56,6 +68,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:purchase_orders.manage')->group(function () {
         Route::post('/purchase-orders/drafts', [PurchaseOrderController::class, 'drafts'])->name('purchase-orders.drafts');
         Route::post('/purchase-orders/{purchase_order}/status', [PurchaseOrderController::class, 'status'])->name('purchase-orders.status');
+        Route::post('/purchase-orders/{purchase_order}/email', [PurchaseOrderController::class, 'email'])->name('purchase-orders.email');
+        Route::post('/purchase-orders/{purchase_order}/chase', [PurchaseOrderController::class, 'chase'])->name('purchase-orders.chase');
     });
     Route::get('/suppliers', [SupplierController::class, 'index'])->middleware('can:suppliers.view')->name('suppliers.index');
     Route::resource('suppliers', SupplierController::class)->except('index', 'show')->middleware('can:suppliers.manage');
@@ -67,6 +81,7 @@ Route::middleware('auth')->group(function () {
     });
     Route::middleware('can:stock_takes.manage')->group(function () {
         Route::post('/stock-takes', [StockTakeController::class, 'store'])->name('stock-takes.store');
+        Route::post('/stock-takes/cycle', [StockTakeController::class, 'cycle'])->name('stock-takes.cycle');
         Route::post('/stock-takes/{stock_take}/apply', [StockTakeController::class, 'apply'])->name('stock-takes.apply');
         Route::post('/stock-takes/{stock_take}/cancel', [StockTakeController::class, 'cancel'])->name('stock-takes.cancel');
     });
@@ -75,6 +90,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
         Route::get('/reports/pdf', [ReportController::class, 'pdf'])->name('reports.pdf');
+        Route::get('/reports/not-selling', [ReportController::class, 'deadStock'])->name('reports.dead-stock');
     });
 
     // Only for people who see all branches; checked in the controller.

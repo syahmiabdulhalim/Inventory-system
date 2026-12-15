@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\PushStockToChannel;
+use App\Jobs\PushStockToWalmart;
+use App\Models\Channels\ChannelListing;
+use App\Models\Stock\Stock;
 use App\Support\Settings;
 use Illuminate\Http\Request;
 use Spatie\Permission\Models\Role;
@@ -49,7 +53,12 @@ class SettingsController extends Controller
                 default => $value,
             };
         }
+        $buffer = Settings::get('marketplaces.buffer');
         Settings::set($values);
+        if ($module === 'marketplaces' && (int) $values['marketplaces.buffer'] !== (int) $buffer) {
+            ChannelListing::pluck('id')->each(fn ($id) => PushStockToChannel::dispatch($id));
+            Stock::whereHas('branch', fn ($branch) => $branch->where('walmart_linked', true))->pluck('id')->each(fn ($id) => PushStockToWalmart::dispatch($id));
+        }
 
         return redirect()->route('settings.show', $module)->with('status', Settings::MODULES[$module].' settings saved.');
     }

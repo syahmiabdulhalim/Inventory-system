@@ -24,6 +24,9 @@
         @if ($movement->note)
             <p class="mt-1 break-words text-sm">{{ $movement->note }}</p>
         @endif
+        @if ($movement->photo)
+            <a href="{{ route('movements.photo', $movement) }}" target="_blank" rel="noopener" class="mt-1 inline-flex items-center gap-1 text-sm font-medium text-board underline-offset-4 hover:underline"><x-icon name="camera" class="!h-4 !w-4" />Photo</a>
+        @endif
     </div>
     <div class="shrink-0 text-right tabular-nums">
         <p class="font-bold">{{ $movement->change === 0 ? 'No change' : ($movement->change > 0 ? '+' : '−').number_format(abs($movement->change)) }}</p>

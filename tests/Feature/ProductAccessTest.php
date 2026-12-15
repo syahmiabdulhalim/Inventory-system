@@ -51,6 +51,14 @@ class ProductAccessTest extends TestCase
 
         $index = $this->get(route('products.index'))->assertOk()->assertSee('PEN-1');
         $canEdit ? $index->assertSee('Add product') : $index->assertDontSee('Add product');
+        // The Actions column only offers what this person may do.
+        $index->assertSee('View Pen');
+        $canEdit ? $index->assertSee('Edit Pen') : $index->assertDontSee('Edit Pen');
+        $canDelete ? $index->assertSee('Delete Pen') : $index->assertDontSee('Delete Pen');
+
+        // Viewed in the pop-out, a product is only looked at: no stock forms.
+        $this->get(route('products.show', $product), ['X-Popout' => '1'])->assertOk()->assertSee('History')->assertDontSee('Record a stock change');
+        $this->get(route('products.show', $product))->assertSee('Record a stock change');
 
         $this->get(route('products.create'))->assertStatus($canEdit ? 200 : 403);
         $this->get(route('products.edit', $product))->assertStatus($canEdit ? 200 : 403);

@@ -13,9 +13,9 @@ class StockTake extends Model
 {
     public const STATUSES = ['counting' => 'Counting', 'applied' => 'Applied', 'cancelled' => 'Cancelled'];
 
-    protected $fillable = ['branch_id', 'user_id', 'applied_by', 'status', 'note', 'applied_at'];
+    protected $fillable = ['branch_id', 'user_id', 'applied_by', 'status', 'note', 'applied_at', 'cycle'];
 
-    protected $casts = ['applied_at' => 'datetime'];
+    protected $casts = ['applied_at' => 'datetime', 'cycle' => 'boolean'];
 
     /** "ST-000007", printed in each stock movement it makes. */
     public function number(): string

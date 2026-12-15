@@ -30,7 +30,7 @@ class PushStockToWalmart implements ShouldQueue
         }
 
         // Read the number now, not when the job was queued, so Walmart always gets the latest.
-        $quantity = $stock->fresh()->quantity;
+        $quantity = Stock::forSale($stock->fresh()->quantity);
         $walmart->setQuantity($stock->product->sku, $stock->branch->walmart_ship_node, $quantity);
         $stock->forceFill(['walmart_quantity' => $quantity, 'walmart_checked_at' => now(), 'walmart_error' => null])->save();
     }

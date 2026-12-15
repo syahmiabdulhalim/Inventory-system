@@ -38,6 +38,28 @@
         <x-product-photo :product="$product" class="h-20 w-20" />
     @endisset
     <div class="min-w-0 flex-1">
-        <x-product-field name="photo" label="Photo (optional)" type="file" :hint="isset($product->photo) ? 'Choose a file to replace this photo. JPG, PNG or WebP, up to 2 MB.' : 'JPG, PNG or WebP, up to 2 MB.'" accept="image/jpeg,image/png,image/webp" />
+        <x-product-field name="photo" label="Main photo (optional)" type="file" :hint="isset($product->photo) ? 'Choose a photo to replace this one, or take one with the camera.' : 'Choose a photo or take one with the camera.'" accept="image/jpeg,image/png,image/webp" data-photos />
     </div>
+</div>
+{{-- More photos: a gallery on the product page. The buttons join forms outside this one (edit page), as forms can't nest. --}}
+@php($photoError = $errors->first('photos') ?: $errors->first('photos.*'))
+<div>
+    <label for="photos" class="text-sm font-medium">More photos (optional)</label>
+    @if (isset($product) && $product->exists && $product->photos->isNotEmpty())
+        <ul class="mt-2 flex flex-wrap gap-3">
+            @foreach ($product->photos as $photo)
+                <li class="w-24">
+                    <img src="{{ asset('storage/'.$photo->path) }}" alt="" class="h-24 w-24 rounded-lg bg-mist object-cover">
+                    <div class="mt-1 flex flex-col items-start">
+                        <button type="submit" form="photo-main-{{ $photo->id }}" class="rounded-lg px-2 py-1 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-board -ml-2 text-board">Make main<span class="sr-only"> photo</span></button>
+                        <button type="submit" form="photo-remove-{{ $photo->id }}" class="rounded-lg px-2 py-1 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-board -ml-2 text-reorder">Remove<span class="sr-only"> this photo</span></button>
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+    @endif
+    <input type="file" id="photos" name="photos[]" multiple accept="image/jpeg,image/png,image/webp" data-photos
+        class="mt-1 block w-full rounded-lg border bg-white p-2 text-sm text-ink focus:border-board focus:ring-board {{ $photoError ? 'border-reorder' : 'border-steel' }}" aria-describedby="photos-hint{{ $photoError ? ' photos-error' : '' }}" @if ($photoError) aria-invalid="true" @endif>
+    <p id="photos-hint" class="mt-1 text-sm text-steel">Up to {{ App\Models\Products\ProductPhoto::MAX }}. Big camera photos are made smaller before they are sent.</p>
+    @if ($photoError)<p id="photos-error" class="mt-1 text-sm font-medium text-reorder">{{ $photoError }}</p>@endif
 </div>

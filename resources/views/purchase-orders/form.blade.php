@@ -6,7 +6,7 @@
     $lineErrors = collect($errors->getMessages())->filter(fn ($m, $key) => str_starts_with($key, 'lines'))->map(fn ($m) => $m[0]);
     $select = 'mt-1 block w-full rounded-lg border-steel bg-white text-sm focus:border-board focus:ring-board';
 @endphp
-<x-shop-layout :title="$new ? 'New purchase order' : 'Edit '.$order->number()">
+<x-shop-layout :title="$new ? 'New purchase order' : 'Edit '.$order->number()" :crumbs="$new ? [] : [route('purchase-orders.show', $order) => $order->number()]">
     <form action="{{ $new ? route('purchase-orders.store') : route('purchase-orders.update', $order) }}" method="POST" class="space-y-3"
         x-data="{
             lines: {{ Js::from($lines->map(fn ($l) => ['product_id' => (string) ($l['product_id'] ?? ''), 'quantity' => (string) ($l['quantity'] ?? ''), 'unit_cost' => (string) ($l['unit_cost'] ?? '')])) }},
@@ -90,6 +90,7 @@
 
         <div class="flex flex-wrap items-center gap-3">
             @if ($new)
+                <label class="flex w-full items-center gap-2 text-sm"><input type="checkbox" name="email" value="1" @checked(old('email', true)) class="h-4 w-4 rounded border-steel text-board focus:ring-board">With "mark as ordered", email the PDF to the supplier (if they have an email)</label>
                 <x-shop-button name="action" value="order">Save and mark as ordered</x-shop-button>
                 <button type="submit" name="action" value="draft" class="rounded-lg border border-steel bg-white px-4 py-2.5 text-sm font-semibold hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">Save as draft</button>
             @else

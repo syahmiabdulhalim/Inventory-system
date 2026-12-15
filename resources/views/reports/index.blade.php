@@ -15,6 +15,7 @@
 
 <x-shop-layout title="Reports">
     <x-slot:actions>
+        <a href="{{ route('reports.dead-stock', ['branch' => $branchChoice]) }}" class="rounded-lg border border-steel bg-white px-4 py-2.5 text-sm font-semibold hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">Not selling</a>
         @foreach (['reports.pdf' => 'Download PDF', 'reports.export' => 'Download CSV'] as $route => $label)
             <x-shop-button :href="route($route, ['period' => $period, 'date' => $date->format('Y-m-d'), 'branch' => $branchChoice])">
                 <x-icon name="download" class="!h-4 !w-4" />{{ $label }}

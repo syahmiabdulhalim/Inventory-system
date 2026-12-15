@@ -20,9 +20,15 @@ use Illuminate\Validation\ValidationException;
 /** How many of one product one branch has. SmartBox, syahmiAbdulHalim, SBX-F961A11C1626. */
 class Stock extends Model
 {
-    protected $fillable = ['branch_id', 'product_id', 'quantity', 'low_stock_threshold', 'reorder_auto'];
+    protected $fillable = ['branch_id', 'product_id', 'quantity', 'low_stock_threshold', 'reorder_auto', 'counted_at'];
 
-    protected $casts = ['shopify_updated_at' => 'datetime', 'walmart_checked_at' => 'datetime', 'reorder_auto' => 'boolean'];
+    protected $casts = ['shopify_updated_at' => 'datetime', 'walmart_checked_at' => 'datetime', 'reorder_auto' => 'boolean', 'counted_at' => 'datetime'];
+
+    /** What marketplaces are told: stock less the buffer kept back (Settings, Marketplaces), never below 0. */
+    public static function forSale(int $quantity): int
+    {
+        return max(0, $quantity - (int) Settings::get('marketplaces.buffer'));
+    }
 
     public function branch(): BelongsTo
     {
@@ -60,7 +66,8 @@ class Stock extends Model
             }
 
             $before = $stock->quantity;
-            $stock->update(['quantity' => $stock->quantity + $change]);
+            // A count also says when the product was last counted, for the daily counts.
+            $stock->update(['quantity' => $stock->quantity + $change] + ($reason === 'count' ? ['counted_at' => now()] : []));
 
             // Alert when stock first drops to the reorder point, and again when it runs out; not on every sale.
             $reachedReorder = $before > $stock->low_stock_threshold && $stock->quantity <= $stock->low_stock_threshold;

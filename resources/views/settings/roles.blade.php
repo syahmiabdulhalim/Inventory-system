@@ -90,7 +90,7 @@
                     </div>
                 </form>
                 @unless ($builtIn)
-                    <form action="{{ route('roles.destroy', $role) }}" method="POST" class="mt-3" onsubmit="return confirm(@js('Remove the '.$role->name.' type?'))">
+                    <form action="{{ route('roles.destroy', $role) }}" method="POST" class="mt-3" data-confirm="Remove the {{ $role->name }} type?" data-confirm-detail="Nobody has it now. You can make it again from a preset." data-confirm-button="Remove type">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="text-sm font-medium text-reorder underline-offset-4 hover:underline">Remove {{ $role->name }}</button>

@@ -7,6 +7,7 @@ use App\Models\Products\Product;
 use App\Models\Stock\StockMovement;
 use App\Models\User;
 use App\Notifications\LowStock;
+use App\Support\Settings;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -144,5 +145,16 @@ class WalmartTest extends TestCase
         Notification::assertSentToTimes($staff, LowStock::class, 1); // staff at this branch
         $mail = (new LowStock($this->pen->stockAt(Branch::sole())))->toMail($this->admin);
         $this->assertSame('Reorder: Pen at Main branch', $mail->subject);
+    }
+
+    public function test_walmart_gets_stock_less_the_buffer_and_that_is_not_a_difference(): void
+    {
+        Settings::set(['marketplaces.buffer' => 3]);
+        $this->post(route('products.movements.store', $this->pen), ['reason' => 'sold', 'amount' => 2])->assertSessionHasNoErrors();
+
+        $this->assertSame([5], $this->pushes());
+        $stock = $this->pen->stockAt(Branch::sole());
+        $stock->forceFill(['walmart_quantity' => 5])->save();
+        $this->get(route('walmart.index'))->assertViewHas('stocks', fn ($stocks) => collect($stocks)->every(fn ($row) => ! $row['differs']));
     }
 }

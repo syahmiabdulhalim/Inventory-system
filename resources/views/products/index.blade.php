@@ -29,7 +29,7 @@
 
         @if ($products->isNotEmpty())
             <x-table class="mt-3" caption="Products at {{ $branch->name }}"
-                :columns="['Product', 'Status', 'In stock' => 'right', 'Reorder at' => 'right wide', 'Price' => 'right wide', 'Last change' => 'left wide']">
+                :columns="['Product', 'Status', 'In stock' => 'right', 'Reorder at' => 'right wide', 'Price' => 'right wide', 'Last change' => 'left wide', 'Actions' => 'right wide']">
                 @foreach ($products as $product)
                     @php($latest = $product->latestMovement)
                     <tr class="relative border-t border-rule align-middle hover:bg-mist focus-within:bg-mist">
@@ -54,6 +54,13 @@
                                 No changes yet
                             @endif
                         </td>
+                        <td class="relative z-10 whitespace-nowrap py-2 pl-4 text-right max-sm:hidden"><div class="flex justify-end gap-0.5">
+                            <x-row-action icon="eye" :label="'View '.$product->name" :href="route('products.show', $product)" data-popout-page="view" />
+                            @if ($canEdit)
+                                <x-row-action icon="pencil" :label="'Edit '.$product->name" :href="route('products.edit', $product)" data-popout-page="form" />
+                                <x-row-action icon="trash" :label="'Delete '.$product->name" danger :action="route('products.destroy', $product)" method="DELETE" :confirm="'Delete '.$product->name.'?'" confirm-detail="It disappears from every branch and marketplace sync. Its history stays in reports, and its SKU can't be used again." confirm-button="Delete product" />
+                            @endif
+                        </div></td>
                     </tr>
                 @endforeach
             </x-table>

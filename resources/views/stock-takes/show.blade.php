@@ -32,11 +32,12 @@
             @error('apply')<p class="mt-3 text-sm font-medium text-reorder">{{ $message }}</p>@enderror
             <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-rule pt-4">
                 <form action="{{ route('stock-takes.apply', $take) }}" method="POST"
-                    onsubmit="return confirm(@js('Apply '.$take->number().'? '.$totals->differences.' products change. The '.($totals->lines - $totals->counted).' not counted stay as they are.'))">
+                    data-confirm="Apply {{ $take->number() }}?" data-confirm-tone="go" data-confirm-button="Apply counts"
+                    data-confirm-detail="{{ $totals->differences }} {{ Str::plural('product', $totals->differences) }} change. The {{ $totals->lines - $totals->counted }} not counted stay as they are.">
                     @csrf
                     <x-shop-button>Apply differences</x-shop-button>
                 </form>
-                <form action="{{ route('stock-takes.cancel', $take) }}" method="POST" class="ml-auto" onsubmit="return confirm(@js('Cancel '.$take->number().'? The counts are kept for the record; no stock changes.'))">
+                <form action="{{ route('stock-takes.cancel', $take) }}" method="POST" class="ml-auto" data-confirm="Cancel {{ $take->number() }}?" data-confirm-detail="The counts are kept for the record; no stock changes." data-confirm-button="Cancel count">
                     @csrf
                     <button type="submit" class="text-sm font-medium text-reorder underline-offset-4 hover:underline">Cancel count</button>
                 </form>

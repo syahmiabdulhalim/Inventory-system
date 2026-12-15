@@ -62,6 +62,12 @@ class Product extends Model
         return $this->stocks()->where('branch_id', $branch->id)->firstOrFail();
     }
 
+    /** More photos, after the main one. */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(ProductPhoto::class)->orderBy('position')->orderBy('id');
+    }
+
     public function movements(): HasMany
     {
         return $this->hasMany(StockMovement::class);

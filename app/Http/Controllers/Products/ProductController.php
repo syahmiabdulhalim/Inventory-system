@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Products;
 use App\Http\Controllers\Controller;
 use App\Models\Branches\Branch;
 use App\Models\Products\Product;
+use App\Models\Products\ProductPhoto;
 use App\Models\Purchasing\PurchaseOrderLine;
 use App\Services\Purchasing\Reorder;
 use App\Support\Settings;
@@ -64,12 +65,15 @@ class ProductController extends Controller
         $branch = Branch::currentOrFail();
         $validated = $this->storePhoto($request, $validated);
 
-        DB::transaction(function () use ($validated, $branch, $request) {
+        $product = DB::transaction(function () use ($validated, $branch, $request) {
             $product = Product::create($validated);
             // The first reorder point applies to every branch; each branch can change its own later.
             $product->stocks()->update(['low_stock_threshold' => $validated['low_stock_threshold']]);
             $product->stockAt($branch)->record('opening', (int) $validated['quantity'], $request->user());
+
+            return $product;
         });
+        $this->addPhotos($request, $product);
 
         return redirect()->route('products.index');
     }
@@ -126,8 +130,29 @@ class ProductController extends Controller
         if ($oldPhoto && $oldPhoto !== $product->photo) {
             Storage::disk('public')->delete($oldPhoto);
         }
+        $this->addPhotos($request, $product);
 
         return redirect()->route('products.index');
+    }
+
+    /** One of the more photos becomes the main one; the main one, if any, takes its place. */
+    public function mainPhoto(Product $product, ProductPhoto $photo)
+    {
+        DB::transaction(function () use ($product, $photo) {
+            $main = $product->photo;
+            $product->update(['photo' => $photo->path]);
+            $main ? $photo->update(['path' => $main]) : $photo->delete();
+        });
+
+        return redirect()->route('products.edit', $product)->with('status', 'Main photo changed.');
+    }
+
+    public function destroyPhoto(Product $product, ProductPhoto $photo)
+    {
+        $photo->delete();
+        Storage::disk('public')->delete($photo->path);
+
+        return redirect()->route('products.edit', $product)->with('status', 'Photo removed.');
     }
 
     /**
@@ -138,7 +163,7 @@ class ProductController extends Controller
         $product = Product::findOrFail($id);
         $product->delete();
 
-        return redirect()->route('products.index');
+        return redirect()->route('products.index')->with('status', "{$product->name} deleted.");
     }
 
     /** A printable page of barcode labels; the browser does the printing. */
@@ -175,6 +200,9 @@ class ProductController extends Controller
             'cost_price.decimal' => $places('8.40'),
             'price.max' => "The price can be at most {$max}. Check for an extra digit.",
             'cost_price.max' => "The cost can be at most {$max}. Check for an extra digit.",
+            'photos.*.image' => 'Only photos can go here: JPG, PNG or WebP.',
+            'photos.*.mimes' => 'Only photos can go here: JPG, PNG or WebP.',
+            'photos.*.max' => 'Each photo can be up to 2 MB.',
         ];
     }
 
@@ -224,13 +252,29 @@ class ProductController extends Controller
                 }
             }],
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'photos' => ['nullable', 'array', function ($attribute, $value, $fail) use ($product) {
+                $have = $product ? $product->photos()->count() : 0;
+                if ($have + count($value) > ProductPhoto::MAX) {
+                    $fail('A product can have '.ProductPhoto::MAX.' more photos'.($have ? ", and this one has {$have}. Remove some first, or choose fewer." : '. Choose fewer.'));
+                }
+            }],
+            'photos.*' => 'image|mimes:jpg,jpeg,png,webp|max:2048',
         ];
+    }
+
+    /** Saves "more photos" after the ones already there. */
+    private function addPhotos(Request $request, Product $product): void
+    {
+        $next = (int) $product->photos()->max('position');
+        foreach ($request->file('photos', []) as $file) {
+            $product->photos()->create(['path' => $file->store('products', 'public'), 'position' => ++$next]);
+        }
     }
 
     /** Swaps the uploaded file for its saved path. Without an upload, the current photo stays. */
     private function storePhoto(Request $request, array $validated): array
     {
-        unset($validated['photo']);
+        unset($validated['photo'], $validated['photos']);
 
         return $request->hasFile('photo')
             ? ['photo' => $request->file('photo')->store('products', 'public')] + $validated

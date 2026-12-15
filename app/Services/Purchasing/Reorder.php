@@ -9,6 +9,7 @@ use App\Models\Purchasing\PurchaseOrderLine;
 use App\Models\Stock\Stock;
 use App\Models\Stock\StockMovement;
 use App\Notifications\Alert;
+use App\Services\Stock\Rebalance;
 use App\Support\Settings;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -95,13 +96,15 @@ class Reorder
     /**
      * One draft order per supplier and branch for what is at or below its reorder point, counting what is
      * already on order. Products on an open order already, and products without a supplier, are left out.
+     * What another branch can spare is taken off first: moving is cheaper than buying (Rebalance).
      *
      * @return array{0: Collection<int, PurchaseOrder>, 1: int} the new drafts, and how many products had no supplier
      */
     public function draftOrders(?Branch $only = null): array
     {
         $drafts = collect();
-        $noSupplier = 0;
+        [$noSupplier, $moving] = [0, 0];
+        $spare = (new Rebalance($this))->suggestions()->groupBy(fn ($move) => $move['to']->id.'-'.$move['product']->id)->map->sum('amount');
         foreach ($only ? [$only] : Branch::all() as $branch) {
             $onOrder = $this->onOrder($branch);
             $due = Product::atBranch($branch)->whereNotIn('products.id', $onOrder->keys())
@@ -111,26 +114,33 @@ class Reorder
 
             foreach ($due->whereNotNull('supplier_id')->groupBy('supplier_id') as $supplierId => $products) {
                 $lead = $this->leadDays($supplierId);
-                $drafts->push(DB::transaction(function () use ($branch, $supplierId, $products, $daily, $lead) {
+                $lines = $products->map(fn ($product) => [
+                    'product_id' => $product->id,
+                    'quantity' => $this->quantity($product->quantity, $product->low_stock_threshold, 0, $daily[$product->id] ?? 0, $lead)
+                        - ($spare[$branch->id.'-'.$product->id] ?? 0),
+                    'unit_cost' => $product->cost_price ?? 0,
+                ])->filter(fn ($line) => $line['quantity'] > 0);
+                $moving += $products->count() - $lines->count();
+                if ($lines->isEmpty()) {
+                    continue;
+                }
+                $drafts->push(DB::transaction(function () use ($branch, $supplierId, $lines) {
                     $order = PurchaseOrder::create([
                         'supplier_id' => $supplierId, 'branch_id' => $branch->id, 'status' => 'draft',
                         'note' => 'Made automatically on '.now(config('app.shop_timezone'))->format('j M Y').' from the reorder list. Check the amounts, then mark it as ordered.',
                     ]);
-                    $order->lines()->createMany($products->map(fn ($product) => [
-                        'product_id' => $product->id,
-                        'quantity' => $this->quantity($product->quantity, $product->low_stock_threshold, 0, $daily[$product->id] ?? 0, $lead),
-                        'unit_cost' => $product->cost_price ?? 0,
-                    ]));
+                    $order->lines()->createMany($lines->values());
 
                     return $order;
                 }));
             }
         }
 
-        if ($drafts->isNotEmpty() || $noSupplier) {
+        if ($drafts->isNotEmpty() || $noSupplier || $moving) {
             Alert::toPermission('purchase_orders.manage',
                 $drafts->count().' draft '.str('order')->plural($drafts->count()).' ready',
-                trim(($drafts->isNotEmpty() ? 'Check the amounts and send them. ' : '').($noSupplier ? $noSupplier.' '.str('product')->plural($noSupplier).' to reorder '.($noSupplier === 1 ? 'has' : 'have').' no supplier set.' : '')),
+                trim(($drafts->isNotEmpty() ? 'Check the amounts and send them. ' : '').($noSupplier ? $noSupplier.' '.str('product')->plural($noSupplier).' to reorder '.($noSupplier === 1 ? 'has' : 'have').' no supplier set. ' : '')
+                    .($moving ? $moving.' '.str('product')->plural($moving).' left out: another branch can spare them. See "Move before you buy".' : '')),
                 route('purchase-orders.index'), 'info');
         }
 

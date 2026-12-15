@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\PurchaseOrderMail;
 use App\Models\Branches\Branch;
 use App\Models\Products\Product;
 use App\Models\Purchasing\PurchaseOrder;
@@ -14,6 +15,7 @@ use App\Support\Settings;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -55,7 +57,7 @@ class MorningTest extends TestCase
     public function test_an_order_is_flagged_once_on_the_day_it_becomes_late(): void
     {
         $new = $this->order('ordered', $this->shopDay(1));
-        $this->order('partial', $this->shopDay(3)); // flagged two days ago
+        $this->order('partial', $this->shopDay(2)); // flagged yesterday, reminded on day 3
         $this->order('received', $this->shopDay(1));
         $this->order('ordered', $this->shopDay(0)); // due today, not late yet
 
@@ -117,5 +119,46 @@ class MorningTest extends TestCase
         $this->assertSame(['orders' => 3, 'days' => 5.0, 'on_time' => 50, 'short' => 33], $score);
         $this->get(route('suppliers.index'))->assertSee('50%');
         $this->get(route('suppliers.edit', $this->ali))->assertSee('How they deliver')->assertSee('33%');
+    }
+
+    public function test_late_orders_are_raised_again_on_day_3_and_7_and_the_supplier_can_be_asked(): void
+    {
+        Mail::fake();
+        $this->ali->update(['email' => 'orders@ali.test']);
+        $line = ['product_id' => $this->pen->id, 'quantity' => 6, 'unit_cost' => 1];
+        $first = $this->order('ordered', $this->shopDay(1), ['user_id' => $this->admin->id]);
+        $first->lines()->create($line);
+        $this->order('partial', $this->shopDay(3))->lines()->create($line + ['received' => 2]);
+        ($week = $this->order('ordered', $this->shopDay(7)))->lines()->create($line);
+        $this->order('ordered', $this->shopDay(5))->lines()->create($line); // between reminders
+
+        // Asking the supplier is off until switched on.
+        $this->assertSame(3, app(MorningReport::class)->alertNewlyLate());
+        Mail::assertNothingSent();
+        $alerts = $this->admin->notifications->pluck('data')->keyBy('title');
+        $this->assertSame('critical', $alerts[$week->number().' is 7 days late']['level']);
+        $this->assertStringContainsString('Call or email them', $alerts[$first->number().' is late']['body']);
+
+        Settings::set(['alerts.chase_late' => true]);
+        $this->admin->notifications()->delete();
+        app(MorningReport::class)->alertNewlyLate();
+        Mail::assertSent(PurchaseOrderMail::class, 1);
+        Mail::assertSent(PurchaseOrderMail::class, fn (PurchaseOrderMail $mail) => $mail->late && $mail->order->is($first) && $mail->hasReplyTo($this->admin->email)
+            && $mail->envelope()->subject === 'When will purchase order '.$first->number().' arrive?' && str_contains($mail->render(), 'Still to come'));
+        $this->assertNotNull($first->fresh()->chased_at);
+        $this->assertStringContainsString('They were emailed to ask', $this->admin->notifications()->where('data->title', $first->number().' is late')->sole()->data['body']);
+        // Asked once only.
+        app(MorningReport::class)->alertNewlyLate();
+        Mail::assertSent(PurchaseOrderMail::class, 1);
+
+        // By hand, from the order; only late orders, only buyers.
+        $onTime = $this->order('ordered', $this->shopDay(0));
+        $this->get(route('purchase-orders.index', ['tab' => 'late']))->assertSee($first->number())->assertSee('4 orders');
+        $this->get(route('purchase-orders.show', $first))->assertSee('1 day late')->assertSee('Ask again');
+        $this->post(route('purchase-orders.chase', $first))->assertSessionHas('status', 'Asked Ali Trading when '.$first->number().' will arrive.');
+        Mail::assertSent(PurchaseOrderMail::class, 2);
+        $this->post(route('purchase-orders.chase', $onTime))->assertStatus(409);
+        $staff = User::factory()->create(['branch_id' => $this->main->id])->assignRole('staff');
+        $this->actingAs($staff)->post(route('purchase-orders.chase', $first))->assertForbidden();
     }
 }

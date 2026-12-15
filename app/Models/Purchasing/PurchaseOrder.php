@@ -2,12 +2,16 @@
 
 namespace App\Models\Purchasing;
 
+use App\Mail\PurchaseOrderMail;
 use App\Models\Branches\Branch;
 use App\Models\User;
+use Barryvdh\DomPDF\PDF;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
 
 class PurchaseOrder extends Model
 {
@@ -21,9 +25,9 @@ class PurchaseOrder extends Model
         'cancelled' => ['Cancelled', false],
     ];
 
-    protected $fillable = ['supplier_id', 'branch_id', 'user_id', 'status', 'expected_on', 'note', 'ordered_at', 'received_at'];
+    protected $fillable = ['supplier_id', 'branch_id', 'user_id', 'status', 'expected_on', 'note', 'ordered_at', 'received_at', 'emailed_at', 'emailed_to', 'chased_at'];
 
-    protected $casts = ['expected_on' => 'date', 'ordered_at' => 'datetime', 'received_at' => 'datetime'];
+    protected $casts = ['expected_on' => 'date', 'ordered_at' => 'datetime', 'received_at' => 'datetime', 'emailed_at' => 'datetime', 'chased_at' => 'datetime'];
 
     /** "PO-000042": short enough to say on the phone, the same everywhere. */
     public function number(): string
@@ -40,6 +44,18 @@ class PurchaseOrder extends Model
     public function isOpen(): bool
     {
         return self::STATUSES[$this->status][1];
+    }
+
+    /** Still waiting for goods after the expected day (shop's dates). */
+    public function scopeLate($query)
+    {
+        return $query->whereIn('status', ['ordered', 'partial'])->whereDate('expected_on', '<', today(config('app.shop_timezone'))->toDateString());
+    }
+
+    /** Whole days since the expected day, by the shop's calendar (0 when not late). */
+    public function daysLate(): int
+    {
+        return $this->isLate() ? (int) $this->expected_on->diffInDays(Carbon::parse(today(config('app.shop_timezone'))->toDateString())) : 0;
     }
 
     public function isLate(): bool
@@ -74,8 +90,43 @@ class PurchaseOrder extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function files(): HasMany
+    {
+        return $this->hasMany(PurchaseOrderFile::class)->latest('id');
+    }
+
     public function lines(): HasMany
     {
         return $this->hasMany(PurchaseOrderLine::class);
+    }
+
+    /** The printable order, for download and for the supplier's email. */
+    public function pdf(): PDF
+    {
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('purchase-orders.pdf', ['order' => $this->load('supplier', 'branch', 'user', 'lines.product')])
+            ->setPaper('a4')->setOption('isFontSubsettingEnabled', true);
+    }
+
+    /**
+     * Emails the PDF to the supplier, or ($late) asks when a late order comes; replies go to $sender.
+     *
+     * @return string|null why it was not sent
+     */
+    public function emailToSupplier(User $sender, bool $late = false): ?string
+    {
+        $email = $this->supplier->email;
+        if (! $email) {
+            return "{$this->supplier->name} has no email address. Add one to the supplier, or send the PDF yourself.";
+        }
+        try {
+            Mail::to($email)->send(new PurchaseOrderMail($this, $sender, $late));
+        } catch (\Throwable $e) {
+            report($e); // the mail server's words stay in the log, not on screen
+
+            return 'The email could not be sent. Check the mail settings (MAIL_ in .env) and try again.';
+        }
+        $this->forceFill($late ? ['chased_at' => now()] : ['emailed_at' => now(), 'emailed_to' => $email])->save();
+
+        return null;
     }
 }
