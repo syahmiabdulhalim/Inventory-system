@@ -1,8 +1,8 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\ProductController;
-use App\Http\Controllers\StockMovementController;
+use App\Http\Controllers\Products\ProductController;
+use App\Http\Controllers\Stock\StockMovementController;
 use App\Models\Products\Product;
 use App\Models\Stock\StockMovement;
 use Illuminate\Support\Facades\Route;
