@@ -119,6 +119,11 @@ EOF
 systemctl daemon-reload
 systemctl enable --now inventory-queue
 
+echo "==> Scheduler"
+# Runs timed tasks such as the Walmart sync every 15 minutes.
+echo "* * * * * $DEPLOY_USER cd $APP_PATH && /usr/bin/php artisan schedule:run >> /dev/null 2>&1" > /etc/cron.d/inventory-schedule
+chmod 644 /etc/cron.d/inventory-schedule
+
 echo "==> Configuring Nginx"
 cat > /etc/nginx/sites-available/inventory <<EOF
 server {

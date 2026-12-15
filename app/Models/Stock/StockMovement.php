@@ -18,7 +18,7 @@ class StockMovement extends Model
         'count' => 'Stock count',
     ];
 
-    protected $fillable = ['product_id', 'branch_id', 'transfer_branch_id', 'user_id', 'reason', 'change', 'quantity_after', 'note', 'unit_price'];
+    protected $fillable = ['product_id', 'branch_id', 'transfer_branch_id', 'user_id', 'reason', 'change', 'quantity_after', 'note', 'unit_price', 'channel'];
 
     protected $casts = ['unit_price' => 'decimal:2'];
 

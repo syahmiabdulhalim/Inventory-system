@@ -4,6 +4,7 @@
     $user = auth()->user();
     $links = ['dashboard' => ['Dashboard', 'home'], 'products.index' => ['Products', 'box'], 'reports.index' => ['Reports', 'chart']]
         + ($user->hasRole('admin') ? ['branches.index' => ['Branches', 'store']] : [])
+        + ($user->hasAnyRole(['admin', 'manager']) ? ['walmart.index' => ['Walmart', 'cart']] : [])
         + ['profile.edit' => ['Profile', 'user']];
     $branch = App\Models\Branches\Branch::current();
     $canSwitch = $user->hasAnyRole(['admin', 'manager']);

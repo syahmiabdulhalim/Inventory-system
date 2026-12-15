@@ -3,12 +3,15 @@
 namespace App\Models\Stock;
 
 use App\Jobs\PushStockToShopify;
+use App\Jobs\PushStockToWalmart;
 use App\Models\Branches\Branch;
 use App\Models\Products\Product;
 use App\Models\User;
+use App\Notifications\LowStock;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 /** How many of one product one branch has. */
@@ -16,7 +19,7 @@ class Stock extends Model
 {
     protected $fillable = ['branch_id', 'product_id', 'quantity', 'low_stock_threshold'];
 
-    protected $casts = ['shopify_updated_at' => 'datetime'];
+    protected $casts = ['shopify_updated_at' => 'datetime', 'walmart_checked_at' => 'datetime'];
 
     public function branch(): BelongsTo
     {
@@ -31,10 +34,11 @@ class Stock extends Model
     /**
      * The only way stock should change: updates the quantity and its history together.
      * $other is the branch on the other end of a transfer. $user is null for changes made in Shopify.
+     * $channel is 'walmart' for a Walmart order, null for everything else.
      */
-    public function record(string $reason, int $amount, ?User $user, ?string $note = null, ?Branch $other = null): StockMovement
+    public function record(string $reason, int $amount, ?User $user, ?string $note = null, ?Branch $other = null, ?string $channel = null): StockMovement
     {
-        return DB::transaction(function () use ($reason, $amount, $user, $note, $other) {
+        return DB::transaction(function () use ($reason, $amount, $user, $note, $other, $channel) {
             $stock = static::lockForUpdate()->findOrFail($this->id);
 
             $change = match ($reason) {
@@ -49,7 +53,18 @@ class Stock extends Model
                 ]);
             }
 
+            $before = $stock->quantity;
             $stock->update(['quantity' => $stock->quantity + $change]);
+
+            // Alert once, when stock first drops to the reorder point, not on every sale after.
+            if ($before > $stock->low_stock_threshold && $stock->quantity <= $stock->low_stock_threshold) {
+                Notification::send(User::role(['admin', 'manager'])->get(), new LowStock($stock));
+            }
+
+            // Walmart already counted its own order; sending ours back could undo a newer Walmart sale.
+            if ($channel !== 'walmart' && $stock->branch->walmart_linked) {
+                PushStockToWalmart::dispatch($stock->id);
+            }
 
             // Changes that came from Shopify are not sent back to it.
             if ($reason !== 'shopify' && $stock->branch()->whereNotNull('shopify_location_id')->exists()) {
@@ -66,6 +81,7 @@ class Stock extends Model
                 'quantity_after' => $stock->quantity,
                 'note' => $note,
                 'unit_price' => $reason === 'sold' ? $stock->product->price : null,
+                'channel' => $channel,
             ]);
         });
     }

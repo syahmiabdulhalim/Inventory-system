@@ -12,6 +12,8 @@ class Branch extends Model
 {
     protected $fillable = ['name', 'shopify_location_id'];
 
+    protected $casts = ['walmart_linked' => 'boolean'];
+
     protected static function booted(): void
     {
         // A new branch starts with every product at 0, using the first branch's reorder points.

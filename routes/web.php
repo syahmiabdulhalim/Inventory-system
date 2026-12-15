@@ -1,12 +1,13 @@
 <?php
 
 use App\Http\Controllers\Branches\BranchController;
-use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Products\ProductController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Reports\ReportController;
 use App\Http\Controllers\Shopify\ShopifyWebhookController;
-use App\Http\Controllers\Users\UserController;
 use App\Http\Controllers\Stock\StockMovementController;
+use App\Http\Controllers\Users\UserController;
+use App\Http\Controllers\Walmart\WalmartController;
 use App\Models\Branches\Branch;
 use App\Models\Products\Product;
 use App\Models\Stock\StockMovement;
@@ -35,7 +36,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-    
+
     Route::resource('products', ProductController::class)
         ->middlewareFor(['create', 'store', 'edit', 'update'], RoleMiddleware::using('admin|manager'))
         ->middlewareFor('destroy', RoleMiddleware::using('admin'));
@@ -53,7 +54,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/branch', [BranchController::class, 'switch'])
         ->middleware(RoleMiddleware::using('admin|manager'))
         ->name('branch.switch');
+    Route::middleware(RoleMiddleware::using('admin|manager'))->group(function () {
+        Route::get('/walmart', [WalmartController::class, 'index'])->name('walmart.index');
+        Route::post('/walmart/stocks/{stock}', [WalmartController::class, 'push'])->name('walmart.push');
+    });
     Route::middleware(RoleMiddleware::using('admin'))->group(function () {
+        Route::put('/walmart', [WalmartController::class, 'link'])->name('walmart.link');
         Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
         Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');

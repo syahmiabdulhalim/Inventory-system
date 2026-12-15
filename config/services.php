@@ -36,6 +36,13 @@ return [
         'api_version' => env('SHOPIFY_API_VERSION', '2026-10'),
     ],
 
+    // One seller's own Walmart Marketplace keys (Seller Center > Settings > API Key Management).
+    'walmart' => [
+        'client_id' => env('WALMART_CLIENT_ID'),
+        'client_secret' => env('WALMART_CLIENT_SECRET'),
+        'base_url' => env('WALMART_BASE_URL', 'https://marketplace.walmartapis.com'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
