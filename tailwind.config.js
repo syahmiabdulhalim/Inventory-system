@@ -23,6 +23,7 @@ export default {
                 steel: '#5D6560',
                 rule: '#E3E6E4',
                 reorder: '#C2321F',
+                warn: '#D97706',
             },
             backgroundImage: {
                 hatch: 'repeating-linear-gradient(135deg, #DDE1DE 0 3px, #F4F5F4 3px 6px)',

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Branches\BranchController;
 use App\Http\Controllers\Channels\ChannelController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Products\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Reports\ReportController;
@@ -9,10 +10,7 @@ use App\Http\Controllers\Shopify\ShopifyWebhookController;
 use App\Http\Controllers\Stock\StockMovementController;
 use App\Http\Controllers\Users\UserController;
 use App\Http\Controllers\Walmart\WalmartController;
-use App\Models\Branches\Branch;
 use App\Models\Channels\ChannelConnection;
-use App\Models\Products\Product;
-use App\Models\Stock\StockMovement;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Middleware\RoleMiddleware;
 
@@ -20,19 +18,7 @@ Route::get('/', function () {
     return redirect()->route('dashboard');
 });
 
-Route::get('/dashboard', function () {
-    $branch = Branch::currentOrFail();
-
-    return view('dashboard', [
-        'branch' => $branch,
-        'productCount' => Product::count(),
-        'toReorder' => Product::atBranch($branch)->with('latestMovement.user', 'latestMovement.transferBranch')
-            ->whereColumn('stocks.quantity', '<=', 'stocks.low_stock_threshold')->orderBy('name')->get(),
-        'movements' => StockMovement::where('branch_id', $branch->id)->with('product', 'user', 'transferBranch')->latest('id')->limit(10)->get(),
-        'changesToday' => StockMovement::where('branch_id', $branch->id)->where('reason', '!=', 'existing')
-            ->where('created_at', '>=', now(config('app.shop_timezone'))->startOfDay()->utc())->count(),
-    ]);
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', DashboardController::class)->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

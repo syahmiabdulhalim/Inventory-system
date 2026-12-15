@@ -58,9 +58,9 @@ class BranchTest extends TestCase
     {
         $north = $this->addBranch('North');
 
-        $this->get(route('products.index'))->assertSee('10</span> in stock', false);
+        $this->get(route('products.index'))->assertSee('">10</td>', false);
         $this->post(route('branch.switch'), ['branch_id' => $north->id])->assertRedirect();
-        $this->get(route('products.index'))->assertSee('0</span> in stock', false);
+        $this->get(route('products.index'))->assertSee('">0</td>', false);
         $this->get(route('dashboard'))->assertSee('Stock overview, North')->assertSee('No stock changes yet.');
 
         $this->post(route('products.movements.store', $this->pen), ['reason' => 'received', 'amount' => 3]);
@@ -70,7 +70,7 @@ class BranchTest extends TestCase
 
         $manager = User::factory()->create()->assignRole('manager');
         $this->actingAs($manager)->post(route('branch.switch'), ['branch_id' => $north->id])->assertRedirect();
-        $this->actingAs($manager)->get(route('products.index'))->assertSee('3</span> in stock', false);
+        $this->actingAs($manager)->get(route('products.index'))->assertSee('">3</td>', false);
     }
 
     public function test_staff_only_see_and_change_their_own_branch(): void

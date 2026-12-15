@@ -9,11 +9,6 @@
         'year' => $start->format('Y'),
     };
 
-    // A clean top for the y-axis: 1, 2 or 5 times a power of ten.
-    $peak = max(1, $trend->max('sold'));
-    $step = 10 ** floor(log10($peak));
-    $top = collect([1, 2, 5, 10])->map(fn ($m) => $m * $step)->first(fn ($v) => $v >= $peak);
-    $peakIndex = $trend->search(fn ($b) => $b['sold'] === $trend->max('sold'));
     $every = match ($period) { 'day' => 6, 'month' => 5, default => 1 };
     $num = fn ($n) => number_format($n);
 @endphp
@@ -83,49 +78,8 @@
         @if ($totals['sold'] === 0)
             <p class="mt-3 text-steel">Nothing was recorded as sold in this period.</p>
         @else
-            <figure class="mt-4">
-                <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
-                    <div class="flex h-48 flex-col justify-between text-right text-xs tabular-nums text-steel" aria-hidden="true">
-                        <span class="-mt-2">{{ $num($top) }}</span><span>{{ $num($top / 2) }}</span><span class="-mb-2">0</span>
-                    </div>
-                    <div class="relative h-48">
-                        @foreach ([0, 50, 100] as $line)
-                            <div class="absolute inset-x-0 h-px bg-rule" style="top: {{ $line }}%"></div>
-                        @endforeach
-                        <ol class="relative flex h-full items-end gap-[2px]" aria-label="Units sold by {{ ['day' => 'hour', 'week' => 'day', 'month' => 'day', 'year' => 'month'][$period] }}">
-                            @foreach ($trend as $i => $bucket)
-                                <li tabindex="0" aria-label="{{ $bucket['long'] }}: {{ $num($bucket['sold']) }} sold"
-                                    class="group relative flex h-full min-w-0 flex-1 items-end justify-center outline-none hover:bg-mist focus-visible:bg-mist">
-                                    @if ($bucket['sold'] > 0)
-                                        <div class="w-full max-w-[24px] rounded-t bg-bar" style="height: {{ round($bucket['sold'] / $top * 100, 2) }}%"></div>
-                                    @endif
-                                    @if ($i === $peakIndex)
-                                        <span class="pointer-events-none absolute text-xs font-semibold tabular-nums group-hover:hidden group-focus-visible:hidden" style="bottom: calc({{ round($bucket['sold'] / $top * 100, 2) }}% + 4px)" aria-hidden="true">{{ $num($bucket['sold']) }}</span>
-                                    @endif
-                                    <span class="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-xs text-white group-hover:block group-focus-visible:block" aria-hidden="true"><strong>{{ $num($bucket['sold']) }} sold</strong> {{ $bucket['long'] }}</span>
-                                </li>
-                            @endforeach
-                        </ol>
-                    </div>
-                    <div></div>
-                    <div class="mt-1 flex gap-[2px] text-xs text-steel" aria-hidden="true">
-                        @foreach ($trend as $i => $bucket)
-                            <span class="min-w-0 flex-1 overflow-visible whitespace-nowrap text-center">{{ $i % $every === 0 ? $bucket['label'] : '' }}</span>
-                        @endforeach
-                    </div>
-                </div>
-                <details class="mt-4 text-sm">
-                    <summary class="cursor-pointer font-medium text-board">Show as a table</summary>
-                    <table class="mt-2 w-full max-w-sm tabular-nums">
-                        <thead><tr class="text-left text-steel"><th class="py-1 font-medium">When</th><th class="py-1 text-right font-medium">Sold</th></tr></thead>
-                        <tbody>
-                            @foreach ($trend as $bucket)
-                                <tr class="border-t border-rule"><td class="py-1">{{ $bucket['long'] }}</td><td class="py-1 text-right">{{ $num($bucket['sold']) }}</td></tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </details>
-            </figure>
+            <x-chart.bars class="mt-4" :bars="$trend->map(fn ($b) => ['label' => $b['label'], 'long' => $b['long'], 'value' => $b['sold']])"
+                :every="$every" :name="'Units sold by '.['day' => 'hour', 'week' => 'day', 'month' => 'day', 'year' => 'month'][$period]" />
         @endif
     </x-panel>
 

@@ -125,7 +125,7 @@ class StockMovementTest extends TestCase
         $this->get(route('dashboard'))->assertSee('Nothing to reorder.')->assertSee('Opening stock');
 
         $this->record($product, 'sold', 5);
-        $this->get(route('dashboard'))->assertDontSee('Nothing to reorder.')->assertSee('Reorder at 5')->assertSeeInOrder(['Sold', 'Aina', 'Opening stock']);
+        $this->get(route('dashboard'))->assertDontSee('Nothing to reorder.')->assertSeeInOrder(['To reorder', 'Pen', '5', '5', 'Recent stock changes'])->assertSeeInOrder(['Sold', 'Aina', 'Opening stock']);
 
         $this->delete(route('products.destroy', $product));
         $this->get(route('dashboard'))->assertSee('Nothing to reorder.')->assertSee('Pen')->assertSee('(deleted)')

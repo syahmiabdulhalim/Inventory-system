@@ -12,7 +12,7 @@
 
     <x-panel aria-labelledby="list-heading">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="list-heading" class="font-semibold">{{ $products->count() }} {{ Str::plural('product', $products->count()) }}{{ $reorderOnly ? ' to reorder' : '' }}</h2>
+            <h2 id="list-heading" class="font-semibold">{{ number_format($products->total()) }} {{ Str::plural('product', $products->total()) }}{{ $reorderOnly ? ' to reorder' : '' }}</h2>
             <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
                 <form action="{{ route('products.index') }}" method="GET" role="search" class="relative w-full sm:w-72" data-scan-form>
                     @if ($reorderOnly)<input type="hidden" name="reorder" value="1">@endif
@@ -31,11 +31,36 @@
         </div>
 
         @if ($products->isNotEmpty())
-            <ul class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <x-table class="mt-3" caption="Products at {{ $branch->name }}"
+                :columns="['Product', 'Status', 'In stock' => 'right', 'Reorder at' => 'right', 'Price' => 'right', 'Last change']">
                 @foreach ($products as $product)
-                    <x-product-card :product="$product" />
+                    @php($latest = $product->latestMovement)
+                    <tr class="relative border-t border-rule align-middle hover:bg-mist focus-within:bg-mist">
+                        <td class="py-2 pr-4">
+                            <div class="flex items-center gap-3">
+                                <x-product-photo :product="$product" class="h-10 w-10 shrink-0" />
+                                <div class="min-w-0">
+                                    {{-- The whole row opens the product. --}}
+                                    <a href="{{ route('products.show', $product) }}" class="font-medium outline-none after:absolute after:inset-0 focus-visible:underline">{{ $product->name }}</a>
+                                    <p class="break-all text-steel">{{ $product->sku }}</p>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-2 pr-4"><x-stock-status :product="$product" /></td>
+                        <td class="py-2 pl-4 text-right font-semibold {{ $product->isLowStock() ? 'text-reorder' : '' }}">{{ number_format($product->quantity) }}</td>
+                        <td class="py-2 pl-4 text-right text-steel">{{ number_format($product->low_stock_threshold) }}</td>
+                        <td class="py-2 pl-4 text-right">RM{{ number_format($product->price, 2) }}</td>
+                        <td class="py-2 pl-4 text-steel">
+                            @if ($latest)
+                                <span class="text-ink">{{ $latest->label() }}</span>, {{ $latest->created_at->diffForHumans() }}
+                            @else
+                                No changes yet
+                            @endif
+                        </td>
+                    </tr>
                 @endforeach
-            </ul>
+            </x-table>
+            {{ $products->links() }}
         @elseif ($narrowed)
             <p class="mt-6">No products match. <a href="{{ route('products.index') }}" class="font-medium text-board underline underline-offset-4 hover:text-ink">Show all products</a>
                 @if ($canEdit && preg_match('/^[A-Za-z0-9-]{4,64}$/', $search))

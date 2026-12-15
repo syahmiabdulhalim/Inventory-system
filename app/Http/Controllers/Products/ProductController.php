@@ -30,12 +30,13 @@ class ProductController extends Controller
             }
         }
 
-        $products = Product::atBranch(Branch::currentOrFail())->with('latestMovement.user', 'latestMovement.transferBranch')
+        $branch = Branch::currentOrFail();
+        $products = Product::atBranch($branch)->with('latestMovement.user', 'latestMovement.transferBranch')
             ->when($search !== '', fn ($query) => $query->whereAny(['name', 'sku', 'barcode'], 'like', "%{$search}%"))
             ->when($reorderOnly, fn ($query) => $query->whereColumn('stocks.quantity', '<=', 'stocks.low_stock_threshold'))
-            ->orderByRaw('stocks.quantity <= stocks.low_stock_threshold desc')->orderBy('name')->get();
+            ->orderByRaw('stocks.quantity <= stocks.low_stock_threshold desc')->orderBy('name')->paginate(20)->withQueryString();
 
-        return view('products.index', compact('products', 'search', 'reorderOnly'));
+        return view('products.index', compact('products', 'search', 'reorderOnly', 'branch'));
     }
 
     /**
@@ -78,7 +79,7 @@ class ProductController extends Controller
         $branch = Branch::currentOrFail();
         $product = Product::atBranch($branch)->findOrFail($product->id);
         $movements = $product->movements()->where('branch_id', $branch->id)
-            ->with('user', 'transferBranch')->latest('id')->simplePaginate(20);
+            ->with('user', 'transferBranch')->latest('id')->paginate(20);
         $otherBranches = Branch::whereKeyNot($branch->id)->orderBy('name')->get();
 
         return view('products.show', compact('product', 'movements', 'branch', 'otherBranches'));

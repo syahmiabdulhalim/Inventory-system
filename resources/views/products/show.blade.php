@@ -112,12 +112,7 @@
                     <li class="py-3 text-steel">No stock changes yet.</li>
                 @endforelse
             </ul>
-            @if ($movements->hasPages())
-                <nav aria-label="History pages" class="mt-4 flex gap-6 text-sm font-medium text-board">
-                    @if ($movements->previousPageUrl())<a href="{{ $movements->previousPageUrl() }}" class="underline underline-offset-4 hover:text-ink">Newer</a>@endif
-                    @if ($movements->nextPageUrl())<a href="{{ $movements->nextPageUrl() }}" class="underline underline-offset-4 hover:text-ink">Older</a>@endif
-                </nav>
-            @endif
+            {{ $movements->links() }}
         </x-panel>
     </div>
 </x-shop-layout>
