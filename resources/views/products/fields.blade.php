@@ -3,9 +3,9 @@
 <x-product-field name="sku" label="SKU" :value="$product->sku ?? null" hint="Each product needs its own code." required maxlength="255" />
 <div class="grid gap-5 sm:grid-cols-2">
     @empty($product)
-        <x-product-field name="quantity" label="Opening stock" type="number" hint="How many you have now." required min="0" />
+        <x-product-field name="quantity" label="Opening stock" type="number" :hint="'How many '.$branch->name.' has now.'" required min="0" />
     @endempty
-    <x-product-field name="low_stock_threshold" label="Reorder point" type="number" :value="$product->low_stock_threshold ?? null" hint="Stock at or below this number is marked for reorder." required min="0" />
+    <x-product-field name="low_stock_threshold" label="Reorder point" type="number" :value="$product->low_stock_threshold ?? null" :hint="isset($product) ? 'For '.$branch->name.' only. Stock at or below this number is marked for reorder.' : 'Starts the same at every branch. Change it for one branch by editing the product there.'" required min="0" />
 </div>
 <x-product-field name="price" label="Price (RM)" type="number" :value="$product->price ?? null" required min="0" step="0.01" />
 <div class="flex items-start gap-4">

@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Products;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Models\Branches\Branch;
 use App\Models\Products\Product;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -19,10 +20,10 @@ class ProductController extends Controller
         $search = trim($request->input('search') ?? '');
         $reorderOnly = $request->boolean('reorder');
 
-        $products = Product::with('latestMovement.user')
+        $products = Product::atBranch(Branch::currentOrFail())->with('latestMovement.user', 'latestMovement.transferBranch')
             ->when($search !== '', fn ($query) => $query->whereAny(['name', 'sku'], 'like', "%{$search}%"))
-            ->when($reorderOnly, fn ($query) => $query->whereColumn('quantity', '<=', 'low_stock_threshold'))
-            ->orderByRaw('quantity <= low_stock_threshold desc')->orderBy('name')->get();
+            ->when($reorderOnly, fn ($query) => $query->whereColumn('stocks.quantity', '<=', 'stocks.low_stock_threshold'))
+            ->orderByRaw('stocks.quantity <= stocks.low_stock_threshold desc')->orderBy('name')->get();
 
         return view('products.index', compact('products', 'search', 'reorderOnly'));
     }
@@ -32,7 +33,7 @@ class ProductController extends Controller
      */
     public function create()
     {
-        return view('products.create');
+        return view('products.create', ['branch' => Branch::currentOrFail()]);
     }
 
     /**
@@ -50,21 +51,31 @@ class ProductController extends Controller
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ], [], ['low_stock_threshold' => 'reorder point', 'quantity' => 'opening stock']);
 
+        $branch = Branch::currentOrFail();
         $validated = $this->storePhoto($request, $validated);
 
-        DB::transaction(fn () => Product::create(['quantity' => 0] + $validated)
-            ->recordMovement('opening', (int) $validated['quantity'], $request->user()));
+        DB::transaction(function () use ($validated, $branch, $request) {
+            $product = Product::create($validated);
+            // The first reorder point applies to every branch; each branch can change its own later.
+            $product->stocks()->update(['low_stock_threshold' => $validated['low_stock_threshold']]);
+            $product->stockAt($branch)->record('opening', (int) $validated['quantity'], $request->user());
+        });
 
         return redirect()->route('products.index');
     }
 
     /**
-     * Display the product, its stock and its history.
+     * Display the product, its stock and its history at the current branch.
      */
     public function show(Product $product)
     {
-        $movements = $product->movements()->with('user')->latest('id')->simplePaginate(20);
-        return view('products.show', compact('product', 'movements'));
+        $branch = Branch::currentOrFail();
+        $product = Product::atBranch($branch)->findOrFail($product->id);
+        $movements = $product->movements()->where('branch_id', $branch->id)
+            ->with('user', 'transferBranch')->latest('id')->simplePaginate(20);
+        $otherBranches = Branch::whereKeyNot($branch->id)->orderBy('name')->get();
+
+        return view('products.show', compact('product', 'movements', 'branch', 'otherBranches'));
     }
 
     /**
@@ -72,8 +83,9 @@ class ProductController extends Controller
      */
     public function edit(string $id)
     {
-        $product = Product::findOrFail($id);
-        return view('products.edit', compact('product'));
+        $branch = Branch::currentOrFail();
+        $product = Product::atBranch($branch)->findOrFail($id);
+        return view('products.edit', compact('product', 'branch'));
     }
 
     /**
@@ -89,6 +101,9 @@ class ProductController extends Controller
             'price' => 'required|numeric|min:0',
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ], [], ['low_stock_threshold' => 'reorder point']);
+
+        $product->stockAt(Branch::currentOrFail())->update(['low_stock_threshold' => $validated['low_stock_threshold']]);
+        unset($validated['low_stock_threshold']);
 
         $oldPhoto = $product->photo;
         $product->update($this->storePhoto($request, $validated));

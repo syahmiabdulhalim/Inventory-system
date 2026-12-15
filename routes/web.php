@@ -1,8 +1,12 @@
 <?php
 
+use App\Http\Controllers\Branches\BranchController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Products\ProductController;
+use App\Http\Controllers\Reports\ReportController;
+use App\Http\Controllers\Shopify\ShopifyWebhookController;
 use App\Http\Controllers\Stock\StockMovementController;
+use App\Models\Branches\Branch;
 use App\Models\Products\Product;
 use App\Models\Stock\StockMovement;
 use Illuminate\Support\Facades\Route;
@@ -13,11 +17,15 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function () {
+    $branch = Branch::currentOrFail();
+
     return view('dashboard', [
+        'branch' => $branch,
         'productCount' => Product::count(),
-        'toReorder' => Product::with('latestMovement.user')->whereColumn('quantity', '<=', 'low_stock_threshold')->orderBy('name')->get(),
-        'movements' => StockMovement::with('product', 'user')->latest('id')->limit(10)->get(),
-        'changesToday' => StockMovement::where('reason', '!=', 'existing')
+        'toReorder' => Product::atBranch($branch)->with('latestMovement.user', 'latestMovement.transferBranch')
+            ->whereColumn('stocks.quantity', '<=', 'stocks.low_stock_threshold')->orderBy('name')->get(),
+        'movements' => StockMovement::where('branch_id', $branch->id)->with('product', 'user', 'transferBranch')->latest('id')->limit(10)->get(),
+        'changesToday' => StockMovement::where('branch_id', $branch->id)->where('reason', '!=', 'existing')
             ->where('created_at', '>=', now(config('app.shop_timezone'))->startOfDay()->utc())->count(),
     ]);
 })->middleware(['auth', 'verified'])->name('dashboard');
@@ -33,6 +41,25 @@ Route::middleware('auth')->group(function () {
     Route::post('/products/{product}/movements', [StockMovementController::class, 'store'])
         ->middleware(RoleMiddleware::using('admin|manager|staff'))
         ->name('products.movements.store');
+    Route::post('/products/{product}/transfers', [StockMovementController::class, 'transfer'])
+        ->middleware(RoleMiddleware::using('admin|manager|staff'))
+        ->name('products.transfers.store');
+
+    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
+
+    Route::post('/branch', [BranchController::class, 'switch'])
+        ->middleware(RoleMiddleware::using('admin|manager'))
+        ->name('branch.switch');
+    Route::middleware(RoleMiddleware::using('admin'))->group(function () {
+        Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
+        Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
+        Route::put('/users/{user}/branch', [BranchController::class, 'assign'])->name('users.branch.update');
+        Route::put('/branches/{branch}/shopify', [BranchController::class, 'linkShopify'])->name('branches.shopify.update');
+    });
 });
+
+// Signed by Shopify, so no login. See ShopifyClient::verifyWebhook.
+Route::post('/shopify/webhooks', ShopifyWebhookController::class)->middleware('throttle:120,1')->name('shopify.webhook');
 
 require __DIR__.'/auth.php';

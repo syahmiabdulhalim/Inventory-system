@@ -1,6 +1,6 @@
 <x-shop-layout title="Dashboard">
     <x-panel aria-labelledby="overview-heading">
-        <h2 id="overview-heading" class="font-semibold">Stock overview</h2>
+        <h2 id="overview-heading" class="font-semibold">Stock overview, {{ $branch->name }}</h2>
         <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 xl:grid-cols-4">
             @foreach ([
                 ['box', 'Products', $productCount, 'In your shop'],

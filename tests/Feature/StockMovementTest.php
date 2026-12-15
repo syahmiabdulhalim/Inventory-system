@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Products\Product;
+use App\Models\Stock\Stock;
+use App\Models\Stock\StockMovement;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class StockMovementTest extends TestCase
@@ -44,7 +47,7 @@ class StockMovementTest extends TestCase
             $this->record($product, $reason, $amount)->assertRedirect(route('products.show', $product));
         }
 
-        $this->assertSame(0, $product->fresh()->quantity);
+        $this->assertSame(0, $this->quantity($product));
         $this->assertSame(
             [['opening', 10, 10], ['received', 20, 30], ['sold', -3, 27], ['damaged', -2, 25], ['count', -1, 24], ['count', -24, 0]],
             $product->movements()->orderBy('id')->get()->map(fn ($m) => [$m->reason, $m->change, $m->quantity_after])->all(),
@@ -62,7 +65,7 @@ class StockMovementTest extends TestCase
         $this->record($product, 'sold', -5)->assertSessionHasErrors('amount');
         $this->record($product, 'opening', 5)->assertSessionHasErrors('reason');
 
-        $this->assertSame(3, $product->fresh()->quantity);
+        $this->assertSame(3, $this->quantity($product));
         $this->assertSame(1, $product->movements()->count());
     }
 
@@ -75,15 +78,21 @@ class StockMovementTest extends TestCase
             ->assertOk()->assertSee('Deleted user')->assertDontSee('Aina');
     }
 
-    public function test_existing_products_get_an_opening_entry_when_migrating(): void
+    public function test_existing_stock_moves_to_the_main_branch_when_migrating(): void
     {
         $product = $this->product(7);
-        $migration = require database_path('migrations/2026_12_15_000000_create_stock_movements_table.php');
-        $migration->down();
-        $migration->up();
+        $this->record($product, 'sold', 2);
+        $migration = require database_path('migrations/2026_12_15_000002_add_branches.php');
 
-        $this->assertSame([7, 7], [$product->movements()->sole()->change, $product->movements()->sole()->quantity_after]);
-        $this->get(route('products.show', $product))->assertSee('Stock when history began')->assertDontSee('Deleted user');
+        $migration->down();
+        $this->assertSame([5, 5], array_values((array) DB::table('products')->select('quantity', 'low_stock_threshold')->first()));
+
+        $migration->up();
+        $stock = Stock::sole();
+        $this->assertSame(['Main branch', 5, 5], [$stock->branch->name, $stock->quantity, $stock->low_stock_threshold]);
+        $this->assertSame([$stock->branch_id], StockMovement::distinct()->pluck('branch_id')->all());
+        $this->assertSame($stock->branch_id, $this->user->fresh()->branch_id);
+        $this->get(route('products.show', $product))->assertSeeInOrder(['Sold', 'Opening stock']);
     }
 
     public function test_history_shows_malaysian_date_and_time(): void
@@ -125,8 +134,9 @@ class StockMovementTest extends TestCase
         $this->seed(DemoSeeder::class);
 
         $this->assertSame(12, Product::count());
-        foreach (Product::all() as $product) {
-            $this->assertSame($product->quantity, (int) $product->movements()->sum('change'), $product->name);
+        foreach (Stock::with('product')->get() as $stock) {
+            $sum = (int) $stock->product->movements()->where('branch_id', $stock->branch_id)->sum('change');
+            $this->assertSame($stock->quantity, $sum, $stock->product->name);
         }
     }
 }

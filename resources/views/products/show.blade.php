@@ -23,7 +23,7 @@
                 @endif
                 <div class="mt-auto w-full pt-5">
                     <div class="flex items-baseline justify-between gap-4 tabular-nums">
-                        <p class="text-3xl font-semibold {{ $product->isLowStock() ? 'text-reorder' : '' }}">{{ number_format($product->quantity) }} <span class="text-base font-normal text-ink">in stock</span></p>
+                        <p class="text-3xl font-semibold {{ $product->isLowStock() ? 'text-reorder' : '' }}">{{ number_format($product->quantity) }} <span class="text-base font-normal text-ink">in stock at {{ $branch->name }}</span></p>
                         <p class="text-sm text-steel">Reorder at {{ number_format($product->low_stock_threshold) }}</p>
                     </div>
                     <x-stock-bar :product="$product" class="mb-1 mt-3" />
@@ -34,29 +34,55 @@
 
     <div class="grid items-start gap-3 md:grid-cols-2">
         @hasanyrole('admin|manager|staff')
-            <x-panel aria-labelledby="record-heading">
-                <h2 id="record-heading" class="font-semibold">Record a stock change</h2>
-                <form action="{{ route('products.movements.store', $product) }}" method="POST" class="mt-4 space-y-5">
-                    @csrf
-                    <fieldset @error('reason') aria-describedby="reason-error" @enderror>
-                        <legend class="text-sm font-medium">Reason</legend>
-                        <div class="mt-2 grid grid-cols-2 gap-2">
-                            @foreach (App\Models\Stock\StockMovement::REASONS as $value => $label)
-                                <label class="flex items-center gap-2 rounded-lg border border-rule px-3 py-2.5 text-sm has-[:checked]:border-board has-[:checked]:bg-mist">
-                                    <input type="radio" name="reason" value="{{ $value }}" required @checked(old('reason') === $value) class="border-steel text-board focus:ring-board">
-                                    {{ $label }}
-                                </label>
-                            @endforeach
-                        </div>
-                        @error('reason')
-                            <p id="reason-error" class="mt-2 text-sm font-medium text-reorder">{{ $message }}</p>
-                        @enderror
-                    </fieldset>
-                    <x-product-field name="amount" label="Amount" type="number" hint="For a stock count, enter the number on the shelf." required min="0" max="1000000" />
-                    <x-product-field name="note" label="Note (optional)" maxlength="255" />
-                    <x-shop-button>Record change</x-shop-button>
-                </form>
-            </x-panel>
+            <div class="space-y-3">
+                <x-panel aria-labelledby="record-heading">
+                    <h2 id="record-heading" class="font-semibold">Record a stock change</h2>
+                    <form action="{{ route('products.movements.store', $product) }}" method="POST" class="mt-4 space-y-5">
+                        @csrf
+                        <fieldset @error('reason') aria-describedby="reason-error" @enderror>
+                            <legend class="text-sm font-medium">Reason</legend>
+                            <div class="mt-2 grid grid-cols-2 gap-2">
+                                @foreach (App\Models\Stock\StockMovement::REASONS as $value => $label)
+                                    <label class="flex items-center gap-2 rounded-lg border border-rule px-3 py-2.5 text-sm has-[:checked]:border-board has-[:checked]:bg-mist">
+                                        <input type="radio" name="reason" value="{{ $value }}" required @checked(old('reason') === $value) class="border-steel text-board focus:ring-board">
+                                        {{ $label }}
+                                    </label>
+                                @endforeach
+                            </div>
+                            @error('reason')
+                                <p id="reason-error" class="mt-2 text-sm font-medium text-reorder">{{ $message }}</p>
+                            @enderror
+                        </fieldset>
+                        <x-product-field name="amount" label="Amount" type="number" hint="For a stock count, enter the number on the shelf." required min="0" max="1000000" />
+                        <x-product-field name="note" label="Note (optional)" maxlength="255" />
+                        <x-shop-button>Record change</x-shop-button>
+                    </form>
+                </x-panel>
+
+                @if ($otherBranches->isNotEmpty())
+                    <x-panel aria-labelledby="transfer-heading">
+                        <h2 id="transfer-heading" class="font-semibold">Send to another branch</h2>
+                        <form action="{{ route('products.transfers.store', $product) }}" method="POST" class="mt-4 space-y-5">
+                            @csrf
+                            <div>
+                                <label for="to_branch_id" class="text-sm font-medium">To</label>
+                                <select id="to_branch_id" name="to_branch_id" required @error('to_branch_id') aria-invalid="true" aria-describedby="to_branch_id-error" @enderror
+                                    class="mt-1 block w-full rounded-lg bg-white text-sm focus:border-board focus:ring-board {{ $errors->has('to_branch_id') ? 'border-reorder' : 'border-steel' }}">
+                                    @foreach ($otherBranches as $other)
+                                        <option value="{{ $other->id }}" @selected((int) old('to_branch_id') === $other->id)>{{ $other->name }}</option>
+                                    @endforeach
+                                </select>
+                                @error('to_branch_id')
+                                    <p id="to_branch_id-error" class="mt-1 text-sm font-medium text-reorder">{{ $message }}</p>
+                                @enderror
+                            </div>
+                            <x-product-field name="transfer_amount" label="Amount" type="number" :hint="'Taken from '.$branch->name.' and added there.'" required min="1" max="1000000" />
+                            <x-product-field name="transfer_note" label="Note (optional)" maxlength="255" />
+                            <x-shop-button>Send stock</x-shop-button>
+                        </form>
+                    </x-panel>
+                @endif
+            </div>
         @endhasanyrole
 
         <x-panel aria-labelledby="history-heading">

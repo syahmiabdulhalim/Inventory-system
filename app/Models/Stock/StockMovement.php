@@ -2,6 +2,7 @@
 
 namespace App\Models\Stock;
 
+use App\Models\Branches\Branch;
 use App\Models\Products\Product;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +18,7 @@ class StockMovement extends Model
         'count' => 'Stock count',
     ];
 
-    protected $fillable = ['user_id', 'reason', 'change', 'quantity_after', 'note'];
+    protected $fillable = ['product_id', 'branch_id', 'transfer_branch_id', 'user_id', 'reason', 'change', 'quantity_after', 'note'];
 
     public function product(): BelongsTo
     {
@@ -29,9 +30,30 @@ class StockMovement extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** The branch on the other end of a transfer. */
+    public function transferBranch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    /** Who made the change, or null for stock that was there before history began. */
+    public function byName(): ?string
+    {
+        return match ($this->reason) {
+            'existing' => null,
+            'shopify' => 'Shopify',
+            default => $this->user->name ?? 'Deleted user',
+        };
+    }
+
     public function label(): string
     {
-        return self::REASONS[$this->reason]
-            ?? ['opening' => 'Opening stock', 'existing' => 'Stock when history began'][$this->reason];
+        return match ($this->reason) {
+            'transfer_out' => 'Sent to '.$this->transferBranch->name,
+            'transfer_in' => 'Received from '.$this->transferBranch->name,
+            'shopify' => 'Changed in Shopify',
+            default => self::REASONS[$this->reason]
+                ?? ['opening' => 'Opening stock', 'existing' => 'Stock when history began'][$this->reason],
+        };
     }
 }

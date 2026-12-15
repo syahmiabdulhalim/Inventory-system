@@ -2,23 +2,57 @@
 
 namespace App\Models\Products;
 
+use App\Models\Branches\Branch;
+use App\Models\Stock\Stock;
 use App\Models\Stock\StockMovement;
-use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class Product extends Model
 {
     use SoftDeletes;
-    protected $fillable = ['name', 'description', 'sku', 'quantity', 'low_stock_threshold', 'price', 'photo'];
+    protected $fillable = ['name', 'description', 'sku', 'price', 'photo'];
 
+    protected static function booted(): void
+    {
+        // Every branch gets a stock line for a new product, starting at 0.
+        static::created(function (Product $product) {
+            DB::table('stocks')->insertUsing(
+                ['branch_id', 'product_id', 'created_at', 'updated_at'],
+                DB::table('branches')->selectRaw('id, ?, ?, ?', [$product->id, now(), now()])
+            );
+        });
+    }
+
+    /**
+     * Products with one branch's stock: adds quantity, low_stock_threshold and latest_movement_id.
+     */
+    public function scopeAtBranch(Builder $query, Branch $branch): void
+    {
+        $query->join('stocks', fn ($join) => $join->on('stocks.product_id', '=', 'products.id')->where('stocks.branch_id', $branch->id))
+            ->select('products.*', 'stocks.quantity', 'stocks.low_stock_threshold')
+            ->addSelect(['latest_movement_id' => StockMovement::select('id')
+                ->whereColumn('product_id', 'products.id')->where('branch_id', $branch->id)->latest('id')->limit(1)]);
+    }
+
+    /** Needs a product loaded with atBranch(). */
     public function isLowStock(): bool
     {
         return $this->quantity <= $this->low_stock_threshold;
+    }
+
+    public function stocks(): HasMany
+    {
+        return $this->hasMany(Stock::class);
+    }
+
+    public function stockAt(Branch $branch): Stock
+    {
+        return $this->stocks()->where('branch_id', $branch->id)->firstOrFail();
     }
 
     public function movements(): HasMany
@@ -26,38 +60,9 @@ class Product extends Model
         return $this->hasMany(StockMovement::class);
     }
 
-    public function latestMovement(): HasOne
+    /** The latest change at the branch picked by atBranch(). */
+    public function latestMovement(): BelongsTo
     {
-        return $this->hasOne(StockMovement::class)->latestOfMany();
-    }
-
-    /** The only way stock should change: updates the quantity and its history together. */
-    public function recordMovement(string $reason, int $amount, User $user, ?string $note = null): StockMovement
-    {
-        return DB::transaction(function () use ($reason, $amount, $user, $note) {
-            $product = static::lockForUpdate()->findOrFail($this->id);
-
-            $change = match ($reason) {
-                'opening', 'received' => $amount,
-                'sold', 'damaged' => -$amount,
-                'count' => $amount - $product->quantity,
-            };
-
-            if ($product->quantity + $change < 0) {
-                throw ValidationException::withMessages([
-                    'amount' => "Only {$product->quantity} in stock. If that is wrong, record a stock count first.",
-                ]);
-            }
-
-            $product->update(['quantity' => $product->quantity + $change]);
-
-            return $product->movements()->create([
-                'user_id' => $user->id,
-                'reason' => $reason,
-                'change' => $change,
-                'quantity_after' => $product->quantity,
-                'note' => $note,
-            ]);
-        });
+        return $this->belongsTo(StockMovement::class, 'latest_movement_id');
     }
 }

@@ -97,6 +97,26 @@ pm.max_spare_servers = 3
 EOF
 systemctl restart "php$PHP-fpm"
 
+echo "==> Queue worker"
+# Runs background jobs such as sending stock to Shopify. Deploys restart it with queue:restart.
+cat > /etc/systemd/system/inventory-queue.service <<EOF
+[Unit]
+Description=Inventory queue worker
+After=network.target
+
+[Service]
+User=$DEPLOY_USER
+WorkingDirectory=$APP_PATH
+ExecStart=/usr/bin/php $APP_PATH/artisan queue:work --sleep=3 --max-time=3600
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable --now inventory-queue
+
 echo "==> Configuring Nginx"
 cat > /etc/nginx/sites-available/inventory <<EOF
 server {

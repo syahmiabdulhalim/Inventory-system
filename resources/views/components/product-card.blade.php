@@ -23,7 +23,7 @@
         @if ($latest)
             <div class="flex justify-between gap-3">
                 <p class="shrink-0">{{ $latest->label() }}</p>
-                <p class="truncate text-steel">{{ $latest->reason === 'existing' ? '' : ($latest->user->name ?? 'Deleted user').', ' }}{{ $latest->created_at->diffForHumans() }}</p>
+                <p class="truncate text-steel">{{ $latest->byName() ? $latest->byName().', ' : '' }}{{ $latest->created_at->diffForHumans() }}</p>
             </div>
         @else
             <p class="text-steel">No stock changes yet</p>

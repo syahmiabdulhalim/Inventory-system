@@ -36,7 +36,7 @@ class ProductAccessTest extends TestCase
         $this->actingAs($user);
 
         $data = ['name' => 'Pen', 'sku' => 'PEN-1', 'quantity' => 10, 'low_stock_threshold' => 5, 'price' => 2];
-        $product = Product::create($data);
+        $product = $this->makeProduct($data);
 
         $index = $this->get(route('products.index'))->assertOk()->assertSee('PEN-1');
         $canEdit ? $index->assertSee('Add product') : $index->assertDontSee('Add product');
@@ -47,14 +47,14 @@ class ProductAccessTest extends TestCase
         $this->assertSame($canEdit, Product::where('sku', 'PEN-2')->exists());
         $this->put(route('products.update', $product), ['name' => 'Blue pen', 'quantity' => 3] + $data)->assertStatus($canEdit ? 302 : 403);
         $this->assertSame($canEdit ? 'Blue pen' : 'Pen', $product->fresh()->name);
-        $this->assertSame(10, $product->fresh()->quantity, 'Editing must not change stock.');
+        $this->assertSame(10, $this->quantity($product), 'Editing must not change stock.');
 
         $show = $this->get(route('products.show', $product))->assertOk();
         $canEdit ? $show->assertSee('Edit product') : $show->assertDontSee('Edit product');
         $canDelete ? $show->assertSee('Delete') : $show->assertDontSee('Delete');
         $role ? $show->assertSee('Record change') : $show->assertDontSee('Record change');
         $this->post(route('products.movements.store', $product), ['reason' => 'sold', 'amount' => 1])->assertStatus($role ? 302 : 403);
-        $this->assertSame($role ? 9 : 10, $product->fresh()->quantity);
+        $this->assertSame($role ? 9 : 10, $this->quantity($product));
 
         $this->delete(route('products.destroy', $product))->assertStatus($canDelete ? 302 : 403);
         $this->assertSame($canDelete, $product->fresh()->trashed());
@@ -66,8 +66,8 @@ class ProductAccessTest extends TestCase
         $this->actingAs(User::factory()->create()->assignRole('admin'));
 
         $data = ['quantity' => 6, 'low_stock_threshold' => 5, 'price' => 2];
-        Product::create(['name' => 'Apple', 'sku' => 'A'] + $data);
-        Product::create(['name' => 'Zinc', 'sku' => 'Z', 'quantity' => 5] + $data);
+        $this->makeProduct(['name' => 'Apple', 'sku' => 'A'] + $data);
+        $this->makeProduct(['name' => 'Zinc', 'sku' => 'Z', 'quantity' => 5] + $data);
 
         $this->get(route('products.index'))->assertSeeInOrder(['2 products', 'Zinc', 'Apple']);
 
@@ -83,8 +83,8 @@ class ProductAccessTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
         $data = ['quantity' => 6, 'low_stock_threshold' => 5, 'price' => 2];
-        Product::create(['name' => 'Apple', 'sku' => 'FRT-1'] + $data);
-        Product::create(['name' => 'Zinc', 'sku' => 'MTL-1', 'quantity' => 5] + $data);
+        $this->makeProduct(['name' => 'Apple', 'sku' => 'FRT-1'] + $data);
+        $this->makeProduct(['name' => 'Zinc', 'sku' => 'MTL-1', 'quantity' => 5] + $data);
 
         $this->get(route('products.index', ['search' => 'appl']))->assertSee('Apple')->assertDontSee('Zinc');
         $this->get(route('products.index', ['search' => 'MTL']))->assertSee('Zinc')->assertDontSee('Apple');

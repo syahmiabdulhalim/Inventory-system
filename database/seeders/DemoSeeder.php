@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Branches\Branch;
 use App\Models\Products\Product;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -36,23 +37,26 @@ class DemoSeeder extends Seeder
 
         $this->call(RoleSeeder::class);
 
+        $branch = Branch::orderBy('id')->first();
         $people = [];
         foreach (['aina' => ['Aina', 'manager'], 'farid' => ['Farid', 'staff'], 'mei' => ['Mei', 'staff']] as $key => [$name, $role]) {
             $people[$key] = User::where('email', "$key@example.com")->first()
-                ?? User::factory()->create(['name' => $name, 'email' => "$key@example.com"])->assignRole($role);
+                ?? User::factory()->create(['name' => $name, 'email' => "$key@example.com", 'branch_id' => $branch->id])->assignRole($role);
         }
 
-        // Every change goes through recordMovement in date order, so the numbers always add up.
+        // Every change goes through record() in date order, so the numbers always add up.
         $events = [];
         foreach (self::PRODUCTS as $i => [$name, $sku, $reorder, $price, $opening, $changes]) {
-            $events[] = [21 * 1440 - $i, fn () => Product::create([
-                'name' => $name, 'sku' => $sku, 'quantity' => 0, 'low_stock_threshold' => $reorder, 'price' => $price,
-            ])->recordMovement('opening', $opening, $people['aina'])];
+            $events[] = [21 * 1440 - $i, function () use ($name, $sku, $reorder, $price, $opening, $branch, $people) {
+                $stock = Product::create(['name' => $name, 'sku' => $sku, 'price' => $price])->stockAt($branch);
+                $stock->update(['low_stock_threshold' => $reorder]);
+                $stock->record('opening', $opening, $people['aina']);
+            }];
 
             foreach ($changes as $change) {
                 [$daysAgo, $reason, $amount, $person] = $change;
-                $events[] = [$daysAgo * 1440 + 15 + $i * 7, fn () => Product::where('sku', $sku)->sole()
-                    ->recordMovement($reason, $amount, $people[$person], $change[4] ?? null)];
+                $events[] = [$daysAgo * 1440 + 15 + $i * 7, fn () => Product::where('sku', $sku)->sole()->stockAt($branch)
+                    ->record($reason, $amount, $people[$person], $change[4] ?? null)];
             }
         }
         usort($events, fn ($a, $b) => $b[0] <=> $a[0]);

@@ -2,7 +2,11 @@
 
 @php
     $user = auth()->user();
-    $links = ['dashboard' => ['Dashboard', 'home'], 'products.index' => ['Products', 'box'], 'profile.edit' => ['Profile', 'user']];
+    $links = ['dashboard' => ['Dashboard', 'home'], 'products.index' => ['Products', 'box'], 'reports.index' => ['Reports', 'chart']]
+        + ($user->hasRole('admin') ? ['branches.index' => ['Branches', 'store']] : [])
+        + ['profile.edit' => ['Profile', 'user']];
+    $branch = App\Models\Branches\Branch::current();
+    $canSwitch = $user->hasAnyRole(['admin', 'manager']);
     $item = 'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-board';
 @endphp
 
@@ -32,6 +36,22 @@
             @endforeach
         </nav>
         <div class="lg:mt-auto lg:border-t lg:border-rule lg:pt-3">
+            @if ($canSwitch)
+                <form action="{{ route('branch.switch') }}" method="POST" class="flex items-end gap-2 px-1 pb-3 lg:px-3">
+                    @csrf
+                    <div class="min-w-0 flex-1">
+                        <label for="branch-switch" class="text-sm text-steel">Branch</label>
+                        <select id="branch-switch" name="branch_id" class="mt-1 block w-full rounded-lg border-steel py-1.5 text-sm focus:border-board focus:ring-board">
+                            @foreach (App\Models\Branches\Branch::orderBy('name')->get() as $option)
+                                <option value="{{ $option->id }}" @selected($option->is($branch))>{{ $option->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <button type="submit" class="rounded-lg px-2 py-1.5 text-sm font-medium text-board underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">Switch</button>
+                </form>
+            @else
+                <p class="px-3 pb-2 text-sm"><span class="text-steel">Branch:</span> {{ $branch->name ?? 'None yet' }}</p>
+            @endif
             <div class="hidden px-3 pb-2 lg:block">
                 <p class="truncate text-sm font-medium">{{ $user->name }}</p>
                 <p class="text-sm text-steel">{{ ucfirst($user->getRoleNames()->first() ?? 'View only') }}</p>

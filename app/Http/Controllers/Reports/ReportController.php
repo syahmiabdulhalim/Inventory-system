@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Http\Controllers\Reports;
+
+use App\Http\Controllers\Controller;
+use App\Models\Branches\Branch;
+use App\Models\Stock\Stock;
+use App\Models\Stock\StockMovement;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
+
+class ReportController extends Controller
+{
+    public const PERIODS = ['day' => 'Daily', 'week' => 'Weekly', 'month' => 'Monthly', 'year' => 'Yearly'];
+
+    public function index(Request $request)
+    {
+        return view('reports.index', $this->report($request));
+    }
+
+    /** The product table as a CSV file. */
+    public function export(Request $request)
+    {
+        $report = $this->report($request);
+        $name = 'stock-report-'.str($report['branchLabel'])->slug().'-'.$report['start']->format('Y-m-d').'-'.$report['period'].'.csv';
+
+        return response()->streamDownload(function () use ($report) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Branch', $report['branchLabel']]);
+            fputcsv($out, ['Period', $report['start']->format('j M Y').' to '.$report['end']->format('j M Y')]);
+            fputcsv($out, []);
+            fputcsv($out, ['Product', 'SKU', 'Sold', 'Sales value (RM)', 'Received', 'Damaged or lost', 'Sent to branches', 'Received from branches', 'Stock counts', 'Changed in Shopify', 'Net change', 'Stock now']);
+            foreach ($report['products'] as $row) {
+                fputcsv($out, array_map(fn ($cell) => $this->safeCell($cell), [
+                    $row['product']->name, $row['product']->sku, $row['sold'], number_format($row['sales'], 2, '.', ''),
+                    $row['received'], $row['damaged'], $row['sent'], $row['transferred_in'], $row['counts'], $row['shopify'], $row['net'], $row['stock_now'],
+                ]));
+            }
+            fclose($out);
+        }, $name, ['Content-Type' => 'text/csv']);
+    }
+
+    private function report(Request $request): array
+    {
+        $validated = $request->validate([
+            'period' => ['nullable', Rule::in(array_keys(self::PERIODS))],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'branch' => ['nullable', 'string', 'max:20'],
+        ]);
+        $period = $validated['period'] ?? 'month';
+        $tz = config('app.shop_timezone');
+        $date = isset($validated['date']) ? Carbon::createFromFormat('Y-m-d', $validated['date'], $tz) : now($tz);
+        // Weeks run Monday to Sunday.
+        $start = $period === 'week' ? $date->copy()->startOfWeek(Carbon::MONDAY) : $date->copy()->startOf($period);
+        $end = $period === 'week' ? $date->copy()->endOfWeek(Carbon::SUNDAY) : $date->copy()->endOf($period);
+
+        $branches = $this->branches($request, $validated['branch'] ?? null);
+        $ids = $branches->pluck('id');
+
+        // shortcut: adds up in PHP so periods follow Malaysian time on SQLite; move to SQL GROUP BY past ~100k changes a year.
+        $movements = StockMovement::whereIn('branch_id', $ids)->where('reason', '!=', 'existing')
+            ->whereBetween('created_at', [$start->copy()->utc(), $end->copy()->utc()])
+            ->with('product')->get();
+
+        $stockNow = Stock::whereIn('branch_id', $ids)->selectRaw('product_id, sum(quantity) as quantity')
+            ->groupBy('product_id')->pluck('quantity', 'product_id');
+
+        $products = $movements->groupBy('product_id')
+            ->map(fn ($group) => ['product' => $group->first()->product, 'stock_now' => (int) ($stockNow[$group->first()->product_id] ?? 0)] + $this->totals($group))
+            ->sortBy([['sold', 'desc'], [fn ($a, $b) => strcmp($a['product']->name, $b['product']->name)]])->values();
+
+        return [
+            'period' => $period,
+            'date' => $date,
+            'start' => $start,
+            'end' => $end,
+            'previous' => $start->copy()->subDay()->format('Y-m-d'),
+            'next' => $end->copy()->addDay()->isFuture() ? null : $end->copy()->addDay()->format('Y-m-d'),
+            'branchChoice' => $branches->count() > 1 ? 'all' : (string) $branches->first()->id,
+            'branchLabel' => $branches->count() > 1 ? 'All branches' : $branches->first()->name,
+            'branchOptions' => $request->user()->hasAnyRole(['admin', 'manager']) ? Branch::orderBy('name')->get() : null,
+            'totals' => $this->totals($movements),
+            'trend' => $this->trend($movements, $period, $start, $tz),
+            'products' => $products,
+            'byBranch' => $branches->count() > 1
+                ? $branches->map(fn ($branch) => ['branch' => $branch] + $this->totals($movements->where('branch_id', $branch->id)))
+                : null,
+        ];
+    }
+
+    /** Admins and managers pick any branch or all of them; everyone else gets their own. */
+    private function branches(Request $request, ?string $choice): Collection
+    {
+        if ($request->user()->hasAnyRole(['admin', 'manager'])) {
+            if ($choice === 'all') {
+                return Branch::orderBy('name')->get();
+            }
+            if ($choice && ctype_digit($choice) && $branch = Branch::find($choice)) {
+                return collect([$branch]);
+            }
+        }
+
+        return collect([Branch::currentOrFail()]);
+    }
+
+    private function totals(Collection $movements): array
+    {
+        $sum = fn (array $reasons) => (int) $movements->whereIn('reason', $reasons)->sum('change');
+
+        return [
+            'sold' => -$sum(['sold']),
+            // Sold changes don't keep the price at the time, so this uses today's prices.
+            'sales' => (float) $movements->where('reason', 'sold')->sum(fn ($m) => -$m->change * $m->product->price),
+            'received' => $sum(['received', 'opening']),
+            'damaged' => -$sum(['damaged']),
+            'sent' => -$sum(['transfer_out']),
+            'transferred_in' => $sum(['transfer_in']),
+            'counts' => $sum(['count']),
+            'shopify' => $sum(['shopify']),
+            'net' => (int) $movements->sum('change'),
+        ];
+    }
+
+    /** Units sold in each hour, day or month of the period. */
+    private function trend(Collection $movements, string $period, Carbon $start, string $tz): Collection
+    {
+        [$unit, $count, $key, $label] = match ($period) {
+            'day' => ['hours', 24, 'Y-m-d H', 'ga'],
+            'week' => ['days', 7, 'Y-m-d', 'D j'],
+            'month' => ['days', $start->daysInMonth, 'Y-m-d', 'j'],
+            'year' => ['months', 12, 'Y-m', 'M'],
+        };
+
+        $sold = $movements->where('reason', 'sold')
+            ->groupBy(fn ($m) => $m->created_at->copy()->tz($tz)->format($key))
+            ->map(fn ($group) => -$group->sum('change'));
+
+        return collect(range(0, $count - 1))->map(function ($i) use ($start, $unit, $key, $label, $sold) {
+            $at = $start->copy()->add($i, $unit);
+
+            return ['label' => $at->format($label), 'long' => $at->format($unit === 'hours' ? 'g a, j M' : ($unit === 'months' ? 'F Y' : 'D j M Y')), 'sold' => (int) ($sold[$at->format($key)] ?? 0)];
+        });
+    }
+
+    /** Stops spreadsheet apps running a product name like "=HYPERLINK(...)" as a formula. */
+    private function safeCell(mixed $cell): mixed
+    {
+        return is_string($cell) && preg_match('/^[=+\-@\t\r]/', $cell) ? "'".$cell : $cell;
+    }
+}
