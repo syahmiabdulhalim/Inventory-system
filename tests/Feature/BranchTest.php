@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Branches\Branch;
+use App\Models\Channels\ChannelConnection;
 use App\Models\Products\Product;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
@@ -105,8 +106,8 @@ class BranchTest extends TestCase
         $staff = $this->staffAt(null);
         $bag = 'person'.$staff->id;
 
-        $this->get(route('branches.index'))->assertOk()->assertSee('North')->assertSee($staff->email);
-        $this->put(route('users.update', $staff), ['role' => 'staff', 'branch_id' => $north->id])->assertRedirect(route('branches.index'));
+        $this->get(route('branches.index', ['tab' => 'people']))->assertOk()->assertSee('North')->assertSee($staff->email);
+        $this->put(route('users.update', $staff), ['role' => 'staff', 'branch_id' => $north->id])->assertRedirect(route('branches.index', ['tab' => 'people']));
         $this->assertSame($north->id, $staff->fresh()->branch_id);
         $this->put(route('users.update', $staff), ['role' => 'staff', 'branch_id' => 999])->assertSessionHasErrorsIn($bag, 'branch_id');
         $this->put(route('users.update', $staff), ['role' => 'staff', 'branch_id' => ''])
@@ -159,8 +160,10 @@ class BranchTest extends TestCase
         User::factory()->count(15)->create(['branch_id' => $this->main->id])->each->assignRole('staff');
 
         $this->get(route('branches.index'))->assertOk()
-            ->assertSee('13 branches')->assertSee('branches_page=2', false)
-            ->assertSee('People <span class="font-normal text-steel">(17)</span>', false)->assertSee('people_page=2', false);
+            ->assertSee('13 branches')->assertSee('branches_page=2', false)->assertDontSee('Add a person');
+        $this->get(route('branches.index', ['tab' => 'people']))
+            ->assertSee('People <span class="font-normal text-steel">(17)</span>', false)->assertSee('people_page=2', false)
+            ->assertDontSee('13 branches');
         $this->get(route('branches.index', ['branches_page' => 2]))->assertSee('Outlet 11');
 
         $this->get(route('branches.index', ['branch' => $north->id]))->assertSee($ali->email)->assertSee('(1)</span>', false);
@@ -172,5 +175,38 @@ class BranchTest extends TestCase
         // Saving a row goes back to the same filtered list.
         $from = route('branches.index', ['branch' => $north->id]);
         $this->from($from)->put(route('users.update', $ali), ['role' => 'staff', 'branch_id' => $this->main->id])->assertRedirect($from);
+    }
+
+    public function test_branch_table_shows_stock_reorder_value_and_where_it_sells(): void
+    {
+        $north = $this->addBranch('North');
+        $this->pen->update(['cost_price' => 1.5]);
+        $this->post(route('products.store'), ['name' => 'Gone', 'sku' => 'GONE-1', 'quantity' => 50, 'low_stock_threshold' => 99, 'price' => 1]);
+        $this->delete(route('products.destroy', Product::firstWhere('sku', 'GONE-1')));
+        $this->main->update(['shopify_location_id' => 'gid://shopify/Location/1']);
+
+        // Main: 10 pens at 1.50 = RM15.00, nothing to reorder, deleted product left out.
+        $this->get(route('branches.index'))->assertOk()
+            ->assertSeeInOrder(['Main branch', 'Viewing', '>10</td>', '>0</td>', 'RM15.00', 'Shopify'], false)
+            ->assertSeeInOrder(['North', '>0</td>', '>1</td>', 'RM0.00', 'In shop only'], false);
+
+        $this->get(route('branches.index', ['branch_search' => 'nor']))->assertSee('1 branch')->assertDontSee('Main branch</span>', false);
+        $this->get(route('branches.index', ['branch_search' => 'zzz']))->assertSee('No branch matches');
+    }
+
+    public function test_each_branch_opens_to_its_people_and_sales_channels(): void
+    {
+        $north = $this->addBranch('North');
+        $this->staffAt($north)->update(['name' => 'Ali Staff']);
+        User::factory()->create(['name' => 'Nobody Yet'])->assignRole('staff');
+        ChannelConnection::create(['channel' => 'shopee', 'shop_id' => '1', 'shop_name' => 'Ali Mart', 'branch_id' => $north->id,
+            'access_token' => 'a', 'refresh_token' => 'r', 'last_error' => 'Token expired']);
+        $north->forceFill(['walmart_linked' => true])->save();
+
+        $page = $this->get(route('branches.index'))->assertOk();
+        // North's children: its people, then where it sells, with how each is doing.
+        $page->assertSeeInOrder(['id="branch-'.$north->id.'-children"', 'People', 'Ali Staff', 'Staff', 'Sells on', 'In shop', 'Walmart', 'Linked', 'Shopee · Ali Mart', 'Needs attention'], false);
+        $page->assertSee('2 people not in a branch yet.');
+        $this->assertStringNotContainsString('Nobody Yet', $page->getContent());
     }
 }

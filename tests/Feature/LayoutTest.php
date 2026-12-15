@@ -42,4 +42,15 @@ class LayoutTest extends TestCase
             // Labels stay for screen readers when only icons show.
             ->assertSee('<span class="lg:group-data-[mini=true]/nav:sr-only">Products</span>', false);
     }
+
+    public function test_one_search_per_page_and_phones_see_their_branch(): void
+    {
+        $this->actingAs(User::factory()->create(['branch_id' => Branch::sole()->id])->assignRole('staff'));
+
+        $this->get(route('dashboard'))->assertSee('Search products or scan a barcode')
+            ->assertSee('<span class="sr-only">Branch: </span>Main branch', false);
+        // The products page has its own search box, so the header one hides there.
+        $this->get(route('products.index'))->assertSee('relative hidden max-w-md flex-1"', false)
+            ->assertDontSee('<span class="sr-only">Search products or scan a barcode</span>', false);
+    }
 }

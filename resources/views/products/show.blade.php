@@ -1,12 +1,5 @@
 <x-shop-layout :title="$product->name">
     <x-slot:actions>
-        @role('admin')
-            <form action="{{ route('products.destroy', $product) }}" method="POST" onsubmit="return confirm('Delete this product?')">
-                @csrf
-                @method('DELETE')
-                <button type="submit" class="rounded-lg px-3 py-2.5 text-sm font-medium text-reorder underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-reorder">Delete</button>
-            </form>
-        @endrole
         @hasanyrole('admin|manager')
             <x-shop-button :href="route('products.edit', $product)">Edit product</x-shop-button>
         @endhasanyrole
@@ -34,18 +27,30 @@
 
     <div class="grid items-start gap-3 md:grid-cols-2">
         @hasanyrole('admin|manager|staff')
-            <div class="space-y-3">
+            {{-- On phones the panels join the page grid so History can come before label printing. --}}
+            <div class="max-md:contents md:space-y-3">
                 <x-panel aria-labelledby="record-heading">
                     <h2 id="record-heading" class="font-semibold">Record a stock change</h2>
-                    <form action="{{ route('products.movements.store', $product) }}" method="POST" class="mt-4 space-y-5">
+                    @php
+                        // value => [label, what it does]: + adds, - takes away, = sets the number.
+                        $reasons = collect(['received' => '+', 'sold' => '-', 'damaged' => '-', 'count' => '='])
+                            ->map(fn ($effect, $value) => [App\Models\Stock\StockMovement::REASONS[$value], $effect])
+                            ->merge(App\Models\Stock\StockReason::where('active', true)->orderBy('name')->get()
+                                ->mapWithKeys(fn ($r) => ['custom:'.$r->id => [$r->name, $r->direction === 'in' ? '+' : '-']]));
+                        $sign = ['+' => '+', '-' => '−', '=' => '='];
+                    @endphp
+                    <form action="{{ route('products.movements.store', $product) }}" method="POST" class="mt-4 space-y-5"
+                        x-data="{ reason: @js(old('reason', '')), amount: @js((string) old('amount', '')), now: {{ $product->quantity }}, effects: @js($reasons->map(fn ($r) => $r[1])) }">
                         @csrf
                         <fieldset @error('reason') aria-describedby="reason-error" @enderror>
                             <legend class="text-sm font-medium">Reason</legend>
                             <div class="mt-2 grid grid-cols-2 gap-2">
-                                @foreach (App\Models\Stock\StockMovement::REASONS + App\Models\Stock\StockReason::where('active', true)->orderBy('name')->get()->mapWithKeys(fn ($r) => ['custom:'.$r->id => $r->name.($r->direction === 'in' ? ' (+)' : ' (−)')])->all() as $value => $label)
+                                @foreach ($reasons as $value => [$label, $effect])
                                     <label class="flex items-center gap-2 rounded-lg border border-rule px-3 py-2.5 text-sm has-[:checked]:border-board has-[:checked]:bg-mist">
-                                        <input type="radio" name="reason" value="{{ $value }}" required @checked(old('reason') === $value) class="border-steel text-board focus:ring-board">
-                                        {{ $label }}
+                                        <input type="radio" name="reason" value="{{ $value }}" required x-model="reason" @checked(old('reason') === $value) class="border-steel text-board focus:ring-board">
+                                        <span class="min-w-0 flex-1">{{ $label }}</span>
+                                        <span class="font-semibold tabular-nums text-steel" aria-hidden="true">{{ $sign[$effect] }}</span>
+                                        <span class="sr-only">({{ ['+' => 'adds stock', '-' => 'takes stock away', '=' => 'sets the number'][$effect] }})</span>
                                     </label>
                                 @endforeach
                             </div>
@@ -53,7 +58,13 @@
                                 <p id="reason-error" class="mt-2 text-sm font-medium text-reorder">{{ $message }}</p>
                             @enderror
                         </fieldset>
-                        <x-product-field name="amount" label="Amount" type="number" hint="For a stock count, enter the number on the shelf." required min="0" max="1000000" :autofocus="(bool) session('scanned')" />
+                        {{-- The label says what the number means for the chosen reason; the line under it shows the result before saving. --}}
+                        <x-product-field name="amount" label="Amount" type="number" required min="0" max="1000000" :autofocus="(bool) session('scanned')"
+                            x-model="amount" live-label="({ received: 'How many came in', sold: 'How many sold', damaged: 'How many damaged or lost', count: 'Number on the shelf now' })[reason] ?? (effects[reason] === '+' ? 'How many to add' : effects[reason] === '-' ? 'How many to take away' : 'Amount')" />
+                        <p class="-mt-3 text-sm font-medium tabular-nums" aria-live="polite" x-cloak x-show="reason && amount !== ''"
+                            x-data="{ get after() { const n = parseInt(amount, 10) || 0; const e = effects[reason]; return e === '=' ? n : e === '+' ? now + n : now - n; } }"
+                            :class="after < 0 ? 'text-reorder' : 'text-ink'"
+                            x-text="after < 0 ? 'Only ' + now + ' in stock. Check the amount, or record a stock count first.' : 'Stock goes from ' + now + ' to ' + after + '.'"></p>
                         <x-product-field name="note" label="Note" hint="Needed for damaged or lost, when a count changes the number, and for some of your own reasons." maxlength="255" />
                         <x-shop-button>Record change</x-shop-button>
                     </form>
@@ -83,7 +94,7 @@
                     </x-panel>
                 @endif
 
-                <x-panel aria-labelledby="labels-heading">
+                <x-panel aria-labelledby="labels-heading" class="max-md:order-last">
                     <h2 id="labels-heading" class="font-semibold">Print barcode labels</h2>
                     <form action="{{ route('products.labels', $product) }}" method="GET" target="_blank" class="mt-3 space-y-4">
                         <div class="grid gap-4 sm:grid-cols-2">

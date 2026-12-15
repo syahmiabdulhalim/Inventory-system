@@ -34,7 +34,7 @@ class UserController extends Controller
         });
         Password::sendResetLink(['email' => $user->email]);
 
-        return redirect()->route('branches.index')
+        return redirect()->route('branches.index', ['tab' => 'people'])
             ->with('status', "{$user->name} added. They will get an email to set their password.");
     }
 
@@ -55,7 +55,7 @@ class UserController extends Controller
         });
 
         // Back to the same filter and page of the people list.
-        return redirect()->back(fallback: route('branches.index'))->with('status', "{$user->name} updated.");
+        return redirect()->back(fallback: route('branches.index', ['tab' => 'people']))->with('status', "{$user->name} updated.");
     }
 
     private function roleRules(Request $request): array

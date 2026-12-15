@@ -59,7 +59,7 @@ class CurrencyAndReasonsTest extends TestCase
         $this->assertSame('Sample given', $sample->name);
 
         $record = fn (StockReason $r, array $extra = []) => $this->post(route('products.movements.store', $this->pen), ['reason' => 'custom:'.$r->id, 'amount' => 3] + $extra);
-        $this->get(route('products.show', $this->pen))->assertSee('Sample given (−)')->assertSee('value="custom:'.$sample->id.'"', false);
+        $this->get(route('products.show', $this->pen))->assertSeeInOrder(['Sample given', '−', '(takes stock away)'])->assertSee('value="custom:'.$sample->id.'"', false);
         $record($sample)->assertSessionHasErrors(['note' => 'Add a note for Sample given.']);
         $record($sample, ['note' => 'For the school fair'])->assertSessionHasNoErrors();
         $this->travel(11)->seconds();

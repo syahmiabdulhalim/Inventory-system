@@ -3,36 +3,156 @@
         $select = 'rounded-lg border-steel py-1.5 text-sm focus:border-board focus:ring-board';
         $link = 'rounded-lg px-2 py-1.5 text-sm font-medium text-board underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-board';
         $filtered = filled($filters['search']) || filled($filters['branch'] ?? null) || filled($filters['role'] ?? null);
+        $viewing = App\Models\Branches\Branch::current();
     @endphp
-    <div class="grid items-start gap-3 xl:grid-cols-[24rem_minmax(0,1fr)]">
-        <x-panel aria-labelledby="branches-heading">
-            <h2 id="branches-heading" class="font-semibold">{{ $branches->total() }} {{ Str::plural('branch', $branches->total()) }}</h2>
-            <x-table :columns="['Branch', 'People' => 'right']" caption="Branches and how many people work at each" class="mt-2">
-                @foreach ($branches as $branch)
-                    <tr class="border-t border-rule hover:bg-mist">
-                        <td class="break-words py-2 pr-4 font-medium">{{ $branch->name }}</td>
-                        <td class="py-2 pl-4 text-right">
-                            {{-- Opens the people list filtered to this branch. --}}
-                            <a href="{{ route('branches.index', ['branch' => $branch->id]) }}#people-heading" class="font-medium text-board underline-offset-4 hover:underline">
-                                {{ number_format($branch->users_count) }}<span class="sr-only"> {{ Str::plural('person', $branch->users_count) }} at {{ $branch->name }}</span>
-                            </a>
-                        </td>
-                    </tr>
-                @endforeach
-            </x-table>
-            <div class="mt-3">{{ $branches->links() }}</div>
-            <form action="{{ route('branches.store') }}" method="POST" class="mt-4 space-y-4 border-t border-rule pt-4">
-                @csrf
-                <x-product-field name="branch_name" label="New branch name" hint="Every product starts at 0 there." required maxlength="100" />
-                <x-shop-button><x-icon name="plus" class="!h-4 !w-4" />Add branch</x-shop-button>
-            </form>
-        </x-panel>
+    @if ($tab !== 'shopify')
+        <x-slot:actions>
+            <x-shop-button type="button" x-data @click="$dispatch('{{ $tab === 'people' ? 'add-person' : 'add-branch' }}')"><x-icon name="plus" class="!h-4 !w-4" />{{ $tab === 'people' ? 'Add person' : 'Add branch' }}</x-shop-button>
+        </x-slot:actions>
+    @endif
 
-        <x-panel aria-labelledby="people-heading">
+    {{-- One thing at a time: each tab is its own address, so filters, pages and Back keep working. --}}
+    <nav aria-label="Branches sections" class="flex gap-1 overflow-x-auto border-b border-rule">
+        @foreach (['branches' => ['Branches', $allBranches->count(), 'store'], 'people' => ['People', $peopleCount, 'user'], 'shopify' => ['Shopify', null, 'globe']] as $key => [$label, $count, $icon])
+            <a href="{{ route('branches.index', ['tab' => $key]) }}" @if ($tab === $key) aria-current="page" @endif
+                class="-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-board {{ $tab === $key ? 'border-board text-board' : 'border-transparent text-steel hover:text-ink' }}">
+                <x-icon :name="$icon" class="!h-4 !w-4" />{{ $label }}
+                @if ($count !== null)<span class="rounded-full bg-mist px-1.5 text-xs tabular-nums text-steel">{{ number_format($count) }}</span>@endif
+            </a>
+        @endforeach
+    </nav>
+
+    <div class="space-y-3">
+        @if ($tab === 'branches')
+        <x-panel aria-labelledby="branches-heading" class="min-w-0"
+            x-data="{ adding: {{ $errors->has('branch_name') ? 'true' : 'false' }}, open: {{ Js::from($branches->count() <= 3 ? $branches->pluck('id')->mapWithKeys(fn ($id) => [$id => true]) : (object) []) }} }" @add-branch.window="adding = true; $nextTick(() => $refs.branchName.focus())">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="branches-heading" class="font-semibold">{{ number_format($branches->total()) }} {{ Str::plural('branch', $branches->total()) }}</h2>
+                <form action="{{ route('branches.index') }}" method="GET" role="search" class="relative w-full sm:w-72">
+                    <input type="hidden" name="tab" value="branches">
+                    <button type="submit" aria-label="Search branches" class="absolute inset-y-0 left-0 px-3 text-steel hover:text-ink"><x-icon name="search" class="!h-4 !w-4" /></button>
+                    <input type="search" name="branch_search" value="{{ $branchSearch }}" maxlength="100" autocomplete="off" aria-label="Search branches" placeholder="Search branches"
+                        class="w-full rounded-lg border-steel py-2 pl-9 text-sm placeholder:text-steel focus:border-board focus:ring-board">
+                </form>
+            </div>
+
+            <form action="{{ route('branches.store') }}" method="POST" x-show="adding" x-cloak class="mt-4 flex flex-wrap items-start gap-3 rounded-xl bg-mist p-4">
+                @csrf
+                <div class="min-w-[14rem] flex-1">
+                    <x-product-field name="branch_name" label="New branch name" hint="Every product starts at 0 there." required maxlength="100" x-ref="branchName" />
+                </div>
+                <div class="flex items-center gap-3 sm:pt-6">
+                    <x-shop-button>Add branch</x-shop-button>
+                    <button type="button" @click="adding = false" class="{{ $link }} text-ink">Cancel</button>
+                </div>
+            </form>
+
+            @if ($branches->isEmpty())
+                <p class="mt-4 text-steel">No branch matches "{{ $branchSearch }}". <a href="{{ route('branches.index', ['tab' => 'branches']) }}" class="font-medium text-board underline underline-offset-4">Show all</a></p>
+            @else
+                <x-table class="mt-3" caption="Branches with their people, stock and where they sell"
+                    :columns="['Branch', 'People' => 'right wide', 'In stock' => 'right', 'To reorder' => 'right', 'Stock value' => 'right wide', 'Sells on' => 'left wide']">
+                    @foreach ($branches as $branch)
+                        @php
+                            // The branch's sales channels, each with how it is doing.
+                            $channels = collect([
+                                ['Shopify', $branch->shopify_location_id ? 'Linked' : null, route('branches.index', ['tab' => 'shopify']), false],
+                                ['Walmart', $branch->walmart_linked ? 'Linked' : null, route('walmart.index'), false],
+                            ])->filter(fn ($c) => $c[1])->merge(($connections[$branch->id] ?? collect())->map(fn ($c) => [
+                                $c->label().($c->shop_name ? ' · '.$c->shop_name : ''), $c->last_error ? 'Needs attention' : 'Connected', route('channels.index'), (bool) $c->last_error,
+                            ]));
+                        @endphp
+                        {{-- Parent row: the branch. --}}
+                        <tr class="border-t border-rule align-middle hover:bg-mist">
+                            <td class="py-3 pr-4">
+                                <button type="button" @click="open[{{ $branch->id }}] = ! open[{{ $branch->id }}]" :aria-expanded="(!! open[{{ $branch->id }}]).toString()" aria-controls="branch-{{ $branch->id }}-children"
+                                    class="flex items-center gap-2 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">
+                                    <x-icon name="chevron" class="!h-4 !w-4 shrink-0 text-steel transition-transform" x-bind:class="open[{{ $branch->id }}] && 'rotate-90'" />
+                                    <span class="break-words font-medium">{{ $branch->name }}</span>
+                                    @if ($viewing?->is($branch))
+                                        <span class="rounded-full bg-board/10 px-2 py-0.5 text-xs font-medium text-board">Viewing</span>
+                                    @endif
+                                </button>
+                            </td>
+                            <td class="py-3 pl-4 text-right max-sm:hidden">{{ number_format($branch->users_count) }}</td>
+                            <td class="py-3 pl-4 text-right font-semibold">{{ number_format((int) $branch->units) }}</td>
+                            <td class="py-3 pl-4 text-right {{ $branch->reorder_count ? 'font-semibold text-reorder' : 'text-steel' }}">{{ number_format($branch->reorder_count) }}</td>
+                            <td class="py-3 pl-4 text-right max-sm:hidden">{{ App\Support\Settings::money($branch->stock_value) }}</td>
+                            <td class="py-3 pl-6 max-sm:hidden">
+                                @forelse ($channels as [$name])
+                                    <span class="mr-1 inline-block rounded-full bg-mist px-2 py-0.5 text-xs font-medium">{{ Str::before($name, ' · ') }}</span>
+                                @empty
+                                    <span class="text-steel">In shop only</span>
+                                @endforelse
+                            </td>
+                        </tr>
+                        {{-- Children: who works there, and where its stock is sold. --}}
+                        <tr id="branch-{{ $branch->id }}-children" x-show="open[{{ $branch->id }}]" x-cloak>
+                            <td colspan="6" class="pb-4 pl-6 pt-1 max-sm:pl-2">
+                                <div class="grid grid-cols-1 gap-3 border-l-2 border-rule pl-4 md:grid-cols-2">
+                                    <section aria-label="People at {{ $branch->name }}">
+                                        <div class="flex items-baseline justify-between gap-3">
+                                            <h3 class="text-xs font-semibold uppercase tracking-wider text-steel">People</h3>
+                                            <a href="{{ route('branches.index', ['tab' => 'people', 'branch' => $branch->id]) }}" class="text-sm font-medium text-board underline-offset-4 hover:underline">Manage<span class="sr-only"> people at {{ $branch->name }}</span></a>
+                                        </div>
+                                        <ul class="mt-1">
+                                            @forelse ($branch->users as $person)
+                                                <li class="flex items-center justify-between gap-3 py-1.5">
+                                                    <span class="min-w-0 break-words">{{ $person->name }}{{ $person->is(auth()->user()) ? ' (you)' : '' }}</span>
+                                                    <span class="shrink-0 rounded-full bg-mist px-2 py-0.5 text-xs font-medium">{{ ucfirst($person->getRoleNames()->first() ?? 'No role') }}</span>
+                                                </li>
+                                            @empty
+                                                <li class="py-1.5 text-steel">No one works here yet.</li>
+                                            @endforelse
+                                        </ul>
+                                    </section>
+                                    <section aria-label="Where {{ $branch->name }} sells">
+                                        <div class="flex items-baseline justify-between gap-3">
+                                            <h3 class="text-xs font-semibold uppercase tracking-wider text-steel">Sells on</h3>
+                                            <a href="{{ route('channels.index') }}" class="text-sm font-medium text-board underline-offset-4 hover:underline">Connect a shop</a>
+                                        </div>
+                                        <ul class="mt-1">
+                                            <li class="flex items-center justify-between gap-3 py-1.5"><span>In shop</span><span class="text-xs font-medium text-steel">Always</span></li>
+                                            @foreach ($channels as [$name, $status, $url, $problem])
+                                                <li class="flex items-center justify-between gap-3 py-1.5">
+                                                    <a href="{{ $url }}" class="min-w-0 break-words underline-offset-4 hover:underline">{{ $name }}</a>
+                                                    <span class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium {{ $problem ? 'bg-reorder/10 text-reorder' : 'bg-board/10 text-board' }}">{{ $status }}</span>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </section>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-table>
+                <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
+                    <p class="text-xs text-steel">Open a branch to see its people and where it sells. Stock value is at cost price; products without a cost count as 0.</p>
+                    <div class="flex gap-1">
+                        <button type="button" @click="{{ $branches->pluck('id')->map(fn ($id) => "open[$id] = true")->implode('; ') }}" class="{{ $link }}">Open all</button>
+                        <button type="button" @click="open = {}" class="{{ $link }}">Close all</button>
+                    </div>
+                </div>
+                @if ($unassigned)
+                    <p class="mt-3 rounded-lg bg-warn/10 px-3 py-2 text-sm">
+                        {{ number_format($unassigned) }} {{ Str::plural('person', $unassigned) }} not in a branch yet.
+                        <a href="{{ route('branches.index', ['tab' => 'people', 'branch' => 'none']) }}" class="font-medium text-board underline underline-offset-4">Put them in one</a>
+                    </p>
+                @endif
+            @endif
+            <div class="mt-3">{{ $branches->links() }}</div>
+        </x-panel>
+        @endif
+
+        @if ($tab === 'people')
+        <div class="space-y-3" x-data="{ adding: {{ $errors->getBag('newPerson')->any() ? 'true' : 'false' }} }"
+            @add-person.window="adding = true; $nextTick(() => document.getElementById('new_name').focus())">
+        <x-panel aria-labelledby="people-heading" class="min-w-0">
             <h2 id="people-heading" class="font-semibold">People <span class="font-normal text-steel">({{ number_format($people->total()) }})</span></h2>
             <p class="mt-1 text-sm text-steel">Staff only see and change stock at their own branch. Admins and managers can switch to any branch.</p>
 
-            <form action="{{ route('branches.index') }}#people-heading" method="GET" role="search" class="mt-3 flex flex-wrap items-end gap-2">
+            <form action="{{ route('branches.index') }}" method="GET" role="search" class="mt-3 flex flex-wrap items-end gap-2">
+                <input type="hidden" name="tab" value="people">
                 <div class="min-w-[12rem] flex-1">
                     <label for="people-search" class="text-sm font-medium">Name or email</label>
                     <input type="search" id="people-search" name="search" value="{{ $filters['search'] }}" maxlength="255" autocomplete="off"
@@ -59,41 +179,41 @@
                 </div>
                 <button type="submit" class="rounded-lg border border-steel bg-white px-3 py-1.5 text-sm font-medium hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">Filter</button>
                 @if ($filtered)
-                    <a href="{{ route('branches.index') }}#people-heading" class="{{ $link }}">Clear</a>
+                    <a href="{{ route('branches.index', ['tab' => 'people']) }}" class="{{ $link }}">Clear</a>
                 @endif
             </form>
 
-            <x-table :columns="['Person', 'Role', 'Branch', '']" caption="People, their role and branch" class="mt-3">
+            <x-table :columns="['Person', 'Role', 'Branch', '']" caption="People, their role and branch" class="mt-3" stack>
                 @forelse ($people as $person)
                     @php($bag = $errors->getBag('person'.$person->id))
                     @php($form = 'person-'.$person->id)
-                    <tr class="border-t border-rule align-top hover:bg-mist">
-                        <td class="py-2 pr-4">
+                    <tr class="border-t border-rule align-top hover:bg-mist max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-2 max-sm:gap-y-2 max-sm:py-3">
+                        <td class="py-2 pr-4 max-sm:col-span-2 max-sm:p-0">
                             <p class="break-words font-medium">{{ $person->name }}{{ $person->is(auth()->user()) ? ' (you)' : '' }}</p>
-                            <p class="break-all text-steel">{{ $person->email }}</p>
+                            <p class="break-words text-steel">{{ $person->email }}</p>
                             @if ($bag->any())
                                 <p id="{{ $form }}-error" class="mt-1 font-medium text-reorder">{{ $bag->first() }}</p>
                             @endif
                         </td>
-                        <td class="py-2 pr-4">
+                        <td class="py-2 pr-4 max-sm:p-0">
                             <label for="role-{{ $person->id }}" class="sr-only">Role for {{ $person->name }}</label>
-                            <select id="role-{{ $person->id }}" name="role" form="{{ $form }}" class="{{ $select }}" @if ($bag->any()) aria-describedby="{{ $form }}-error" @endif>
+                            <select id="role-{{ $person->id }}" name="role" form="{{ $form }}" class="{{ $select }} max-sm:w-full" @if ($bag->any()) aria-describedby="{{ $form }}-error" @endif>
                                 @if (! $person->getRoleNames()->first())<option value="" selected>No role</option>@endif
                                 @foreach (App\Http\Controllers\Users\UserController::ROLES as $value => $label)
                                     <option value="{{ $value }}" @selected($person->hasRole($value))>{{ $label }}</option>
                                 @endforeach
                             </select>
                         </td>
-                        <td class="py-2 pr-4">
+                        <td class="py-2 pr-4 max-sm:p-0">
                             <label for="branch-{{ $person->id }}" class="sr-only">Branch for {{ $person->name }}</label>
-                            <select id="branch-{{ $person->id }}" name="branch_id" form="{{ $form }}" class="{{ $select }}">
+                            <select id="branch-{{ $person->id }}" name="branch_id" form="{{ $form }}" class="{{ $select }} max-sm:w-full">
                                 <option value="">No branch</option>
                                 @foreach ($allBranches as $option)
                                     <option value="{{ $option->id }}" @selected($person->branch_id === $option->id)>{{ $option->name }}</option>
                                 @endforeach
                             </select>
                         </td>
-                        <td class="py-2 text-right">
+                        <td class="py-2 text-right max-sm:col-span-2 max-sm:p-0 max-sm:text-left">
                             {{-- Row inputs join this form through their form attribute; a form can't wrap a table row. --}}
                             <form id="{{ $form }}" action="{{ route('users.update', $person) }}" method="POST">
                                 @csrf
@@ -103,14 +223,17 @@
                         </td>
                     </tr>
                 @empty
-                    <tr class="border-t border-rule"><td colspan="4" class="py-4 text-steel">No one matches. <a href="{{ route('branches.index') }}#people-heading" class="font-medium text-board underline underline-offset-4">Show everyone</a></td></tr>
+                    <tr class="border-t border-rule"><td colspan="4" class="py-4 text-steel">No one matches. <a href="{{ route('branches.index', ['tab' => 'people']) }}" class="font-medium text-board underline underline-offset-4">Show everyone</a></td></tr>
                 @endforelse
             </x-table>
-            <div class="mt-3">{{ $people->fragment('people-heading')->links() }}</div>
+            <div class="mt-3">{{ $people->links() }}</div>
+        </x-panel>
 
-            <form action="{{ route('users.store') }}" method="POST" class="mt-4 space-y-4 border-t border-rule pt-4">
+        {{-- Opened by "Add person" at the top; stays open when it comes back with an error. --}}
+        <x-panel aria-labelledby="new-person-heading" x-show="adding" x-cloak>
+            <form action="{{ route('users.store') }}" method="POST" class="space-y-4">
+                <h2 id="new-person-heading" class="font-semibold">Add a person</h2>
                 @csrf
-                <h3 class="font-semibold">Add a person</h3>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <x-product-field name="name" id="new_name" label="Name" bag="newPerson" required maxlength="255" autocomplete="off" />
                     <x-product-field name="email" id="new_email" label="Email" type="email" bag="newPerson" hint="They get an email here to set their password." required maxlength="255" autocomplete="off" />
@@ -131,14 +254,24 @@
                         </div>
                     @endforeach
                 </div>
-                <x-shop-button><x-icon name="plus" class="!h-4 !w-4" />Add person</x-shop-button>
+                <div class="flex items-center gap-3">
+                    <x-shop-button><x-icon name="plus" class="!h-4 !w-4" />Add person</x-shop-button>
+                    <button type="button" @click="adding = false" class="{{ $link }} text-ink">Cancel</button>
+                </div>
             </form>
         </x-panel>
+        </div>
+        @endif
 
-        <x-panel aria-labelledby="shopify-heading" class="xl:col-span-2">
+        @if ($tab === 'shopify')
+        <x-panel aria-labelledby="shopify-heading">
             <h2 id="shopify-heading" class="font-semibold">Shopify</h2>
             @if ($locations === null)
-                <p class="mt-1 text-sm text-steel">Not set up. Add SHOPIFY_STORE, SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET to the server's .env, then run <code>php artisan shopify:webhooks</code>.</p>
+                <p class="mt-1 text-sm text-steel">Not connected. Linking a branch to a Shopify location keeps their stock the same. Setting it up needs your web developer once.</p>
+                <details class="mt-3 text-sm">
+                    <summary class="cursor-pointer font-medium text-steel hover:text-ink">Details for your developer</summary>
+                    <p class="mt-2 text-steel">Add <code class="text-ink">SHOPIFY_STORE</code>, <code class="text-ink">SHOPIFY_CLIENT_ID</code> and <code class="text-ink">SHOPIFY_CLIENT_SECRET</code> to the server's .env, then run <code class="text-ink">php artisan shopify:webhooks</code>.</p>
+                </details>
             @elseif ($locations === false)
                 <p class="mt-1 text-sm font-medium text-reorder">Could not reach Shopify. Check the store name and app credentials, then reload this page.</p>
             @else
@@ -167,5 +300,6 @@
                 </ul>
             @endif
         </x-panel>
+        @endif
     </div>
 </x-shop-layout>

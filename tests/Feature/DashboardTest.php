@@ -65,4 +65,29 @@ class DashboardTest extends TestCase
         Branch::sole();
         $this->get(route('dashboard'))->assertSee('Nothing was sold at Main branch in the last 14 days.')->assertSee('No sales yet.');
     }
+
+    public function test_stock_health_leaves_out_deleted_products_and_skus_are_labelled(): void
+    {
+        $this->add('Pen', 10);
+        $this->add('Ink', 1);
+        $this->add('Glue', 1);
+        $this->delete(route('products.destroy', Product::firstWhere('name', 'Ink')));
+
+        $this->get(route('dashboard'))->assertSee('aria-label="In stock 1, To reorder 1"', false)->assertSee('SKU GLUE');
+        $this->get(route('products.index'))->assertSee('SKU PEN');
+    }
+
+    public function test_shortcuts_lead_to_each_module_the_role_can_open(): void
+    {
+        $this->add('Ink', 1);
+
+        $this->get(route('dashboard'))->assertSeeInOrder(['Find or scan', 'Add product', 'To reorder', '1 at or below reorder point', 'Reports',
+            'Marketplaces', 'Walmart', 'Branches and people', 'Settings']);
+
+        $staff = User::factory()->create(['branch_id' => Branch::sole()->id])->assignRole('staff');
+        $page = $this->actingAs($staff)->get(route('dashboard'))->assertSee('Find or scan')->assertSee('Reports');
+        foreach (['products.create', 'channels.index', 'walmart.index', 'branches.index', 'settings.show'] as $route) {
+            $page->assertDontSee(route($route));
+        }
+    }
 }

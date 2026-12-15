@@ -62,7 +62,7 @@ class ShopifySyncTest extends TestCase
     private function link(): void
     {
         $this->put(route('branches.shopify.update', $this->main), ['shopify_location_id' => self::LOCATION])
-            ->assertRedirect(route('branches.index'));
+            ->assertRedirect(route('branches.index', ['tab' => 'shopify']));
     }
 
     private function webhook(array $payload, ?string $secret = 'secret', string $topic = 'inventory_levels/update')
@@ -85,7 +85,7 @@ class ShopifySyncTest extends TestCase
 
     public function test_linking_sends_the_branch_stock_and_every_change_after_it(): void
     {
-        $this->get(route('branches.index'))->assertSee('KL shop');
+        $this->get(route('branches.index', ['tab' => 'shopify']))->assertSee('KL shop');
         $this->link();
         $this->post(route('products.movements.store', $this->pen), ['reason' => 'sold', 'amount' => 3]);
 
@@ -172,7 +172,9 @@ class ShopifySyncTest extends TestCase
     {
         config(['services.shopify.client_secret' => null]);
 
-        $this->get(route('branches.index'))->assertOk()->assertSee('Not set up.');
+        $this->get(route('branches.index', ['tab' => 'shopify']))->assertOk()->assertSee('Not connected. Linking a branch');
+        // Shopify is only asked when its tab is open.
+        $this->get(route('branches.index'))->assertOk()->assertDontSee('Not connected. Linking a branch');
         $this->webhook(['available' => 1])->assertUnauthorized();
         Http::assertNothingSent();
     }

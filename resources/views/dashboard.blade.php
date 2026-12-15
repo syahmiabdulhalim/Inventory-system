@@ -1,4 +1,6 @@
 <x-shop-layout title="Dashboard">
+    <x-shortcuts :reorder-count="$reorderCount" />
+
     <x-panel aria-labelledby="overview-heading">
         <h2 id="overview-heading" class="font-semibold">Stock overview, {{ $branch->name }}</h2>
         <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 xl:grid-cols-4">
@@ -72,7 +74,7 @@
                         <tr class="relative border-t border-rule hover:bg-mist focus-within:bg-mist">
                             <td class="py-2 pr-4">
                                 <a href="{{ route('products.show', $product) }}" class="font-medium outline-none after:absolute after:inset-0 focus-visible:underline">{{ $product->name }}</a>
-                                <span class="block text-steel">{{ $product->sku }}</span>
+                                <span class="block text-steel">SKU {{ $product->sku }}</span>
                             </td>
                             <td class="py-2 pl-4 text-right font-semibold text-reorder">{{ $product->quantity === 0 ? 'Out' : number_format($product->quantity) }}</td>
                             <td class="py-2 pl-4 text-right text-steel">{{ number_format($product->low_stock_threshold) }}</td>

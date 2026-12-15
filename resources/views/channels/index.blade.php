@@ -16,13 +16,27 @@
                 </div>
 
                 @if (! $enabled)
-                    <p class="mt-2 text-sm text-steel">
-                        Register an app on the {{ $label }} Open Platform, then save its keys in
-                        @if ($isAdmin)<a href="{{ route('settings.show', 'marketplaces') }}" class="font-medium text-board underline underline-offset-4">Settings, Marketplaces</a>@else Settings, Marketplaces @endif
-                        or the server's .env file
-                        ({{ ['shopee' => 'SHOPEE_PARTNER_ID and SHOPEE_PARTNER_KEY', 'lazada' => 'LAZADA_APP_KEY and LAZADA_APP_SECRET', 'tiktok' => 'TIKTOK_SHOP_APP_KEY, TIKTOK_SHOP_APP_SECRET and TIKTOK_SHOP_SERVICE_ID'][$channel] }}).
-                        Set the app's callback URL to <code class="break-all">{{ route('channels.callback', $channel) }}</code>.
-                    </p>
+                    <ol class="mt-3 space-y-2 text-sm">
+                        @foreach ([
+                            "Create an app on the {$label} developer site. Your web developer can help; it is free.",
+                            'Save the app\'s keys in Settings, Marketplaces.',
+                            "Come back here and press Connect {$label}.",
+                        ] as $i => $step)
+                            <li class="flex gap-3">
+                                <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-mist text-xs font-semibold tabular-nums" aria-hidden="true">{{ $i + 1 }}</span>
+                                <span class="pt-0.5">{{ $step }}</span>
+                            </li>
+                        @endforeach
+                    </ol>
+                    @if ($isAdmin)
+                        <x-shop-button :href="route('settings.show', 'marketplaces')" class="mt-4">Open Settings, Marketplaces</x-shop-button>
+                    @endif
+                    <details class="mt-4 text-sm">
+                        <summary class="cursor-pointer font-medium text-steel hover:text-ink">Details for your developer</summary>
+                        <p class="mt-2 text-steel">Callback URL: <code class="break-all text-ink">{{ route('channels.callback', $channel) }}</code></p>
+                        <p class="mt-1 text-steel">Keys can also go in the server's .env:
+                            <code class="break-words text-ink">{{ ['shopee' => 'SHOPEE_PARTNER_ID, SHOPEE_PARTNER_KEY', 'lazada' => 'LAZADA_APP_KEY, LAZADA_APP_SECRET', 'tiktok' => 'TIKTOK_SHOP_APP_KEY, TIKTOK_SHOP_APP_SECRET, TIKTOK_SHOP_SERVICE_ID'][$channel] }}</code></p>
+                    </details>
                 @elseif (! $connection)
                     <p class="mt-2 text-sm text-steel">You log in to {{ $label }} and allow SmartBox. Listings are then matched to products by SKU.</p>
                     @if ($isAdmin)

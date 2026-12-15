@@ -7,5 +7,5 @@
 @if ($href)
     <a href="{{ $href }}" {{ $attributes }}>{{ $slot }}</a>
 @else
-    <button type="submit" {{ $attributes }}>{{ $slot }}</button>
+    <button {{ $attributes->merge(['type' => 'submit']) }}>{{ $slot }}</button>
 @endif

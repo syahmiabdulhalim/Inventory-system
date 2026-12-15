@@ -31,7 +31,7 @@ class DashboardController extends Controller
             return ['label' => $day->format('j/n'), 'long' => $day->format('D j M'), 'value' => (int) ($byDay[$day->format('Y-m-d')] ?? 0)];
         });
 
-        $stocks = Stock::where('branch_id', $branch->id)->whereHas('product')->get(['quantity', 'low_stock_threshold']);
+        $stocks = Stock::where('branch_id', $branch->id)->whereHas('product', fn ($query) => $query->withoutTrashed())->get(['quantity', 'low_stock_threshold']);
         $out = $stocks->where('quantity', 0)->count();
         $low = $stocks->filter(fn ($s) => $s->quantity > 0 && $s->quantity <= $s->low_stock_threshold)->count();
 

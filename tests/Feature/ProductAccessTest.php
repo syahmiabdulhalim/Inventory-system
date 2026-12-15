@@ -51,7 +51,11 @@ class ProductAccessTest extends TestCase
 
         $show = $this->get(route('products.show', $product))->assertOk();
         $canEdit ? $show->assertSee('Edit product') : $show->assertDontSee('Edit product');
-        $canDelete ? $show->assertSee('Delete') : $show->assertDontSee('Delete');
+        $show->assertDontSee('Delete'); // only on the edit page, away from everyday buttons
+        if ($canEdit) {
+            $edit = $this->get(route('products.edit', $product));
+            $canDelete ? $edit->assertSee('Delete Blue pen') : $edit->assertDontSee('Delete');
+        }
         $role ? $show->assertSee('Record change') : $show->assertDontSee('Record change');
         $this->post(route('products.movements.store', $product), ['reason' => 'sold', 'amount' => 1])->assertStatus($role ? 302 : 403);
         $this->assertSame($role ? 9 : 10, $this->quantity($product));

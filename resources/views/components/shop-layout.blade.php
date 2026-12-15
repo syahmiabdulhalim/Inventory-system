@@ -5,7 +5,7 @@
     // The nav bar, in groups. Each person only sees what their role can open.
     $sections = array_filter([
         'Inventory' => ['dashboard' => ['Dashboard', 'home'], 'products.index' => ['Products', 'box'], 'reports.index' => ['Reports', 'chart']],
-        'Sales channels' => $user->hasAnyRole(['admin', 'manager']) ? ['channels.index' => ['Marketplaces', 'cart'], 'walmart.index' => ['Walmart', 'cart']] : [],
+        'Sales channels' => $user->hasAnyRole(['admin', 'manager']) ? ['channels.index' => ['Marketplaces', 'cart'], 'walmart.index' => ['Walmart', 'globe']] : [],
         'Admin' => $user->hasRole('admin') ? ['branches.index' => ['Branches', 'store'], 'settings.show' => ['Settings', 'gear']] : [],
     ]);
     $branch = App\Models\Branches\Branch::current();
@@ -48,8 +48,11 @@
             <x-logo />
             <span class="hidden leading-tight sm:block">SmartBox<span class="block text-xs font-medium uppercase tracking-wider text-steel">Inventory System</span></span>
         </a>
+        {{-- Phones hide the branch switch in the menu, so say where you are. --}}
+        <p class="min-w-0 truncate text-sm font-medium sm:hidden"><span class="sr-only">Branch: </span>{{ $branch->name ?? 'No branch yet' }}</p>
         {{-- Search or scan from anywhere: an exact SKU or barcode opens the product. --}}
-        <form action="{{ route('products.index') }}" method="GET" role="search" class="relative hidden max-w-md flex-1 md:block">
+        @php($pageHasSearch = request()->routeIs('products.index'))
+        <form action="{{ route('products.index') }}" method="GET" role="search" @class(['relative hidden max-w-md flex-1', 'md:block' => ! $pageHasSearch])>
             <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 !h-4 !w-4 -translate-y-1/2 text-steel" />
             <input type="search" name="search" maxlength="255" autocomplete="off" aria-label="Search products or scan a barcode" placeholder="Search products or scan a barcode"
                 class="w-full rounded-lg border-rule bg-mist py-2 pl-9 text-sm placeholder:text-steel focus:border-board focus:bg-white focus:ring-board">
@@ -71,6 +74,11 @@
                 <p class="hidden items-center gap-1.5 text-sm sm:flex"><x-icon name="store" class="!h-4 !w-4 text-steel" /><span class="sr-only">Branch:</span> {{ $branch->name ?? 'No branch yet' }}</p>
             @endif
             <span class="hidden h-6 w-px bg-rule sm:block" aria-hidden="true"></span>
+            @unless ($pageHasSearch)
+                <a href="{{ route('products.index') }}" class="rounded-lg p-2 text-steel hover:bg-mist hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-board md:hidden">
+                    <x-icon name="search" /><span class="sr-only">Search products or scan a barcode</span>
+                </a>
+            @endunless
             <x-bell />
             <x-profile-menu />
         </div>

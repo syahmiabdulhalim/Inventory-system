@@ -32,7 +32,7 @@
 
         @if ($products->isNotEmpty())
             <x-table class="mt-3" caption="Products at {{ $branch->name }}"
-                :columns="['Product', 'Status', 'In stock' => 'right', 'Reorder at' => 'right', 'Price' => 'right', 'Last change']">
+                :columns="['Product', 'Status', 'In stock' => 'right', 'Reorder at' => 'right wide', 'Price' => 'right wide', 'Last change' => 'left wide']">
                 @foreach ($products as $product)
                     @php($latest = $product->latestMovement)
                     <tr class="relative border-t border-rule align-middle hover:bg-mist focus-within:bg-mist">
@@ -42,15 +42,15 @@
                                 <div class="min-w-0">
                                     {{-- The whole row opens the product. --}}
                                     <a href="{{ route('products.show', $product) }}" class="font-medium outline-none after:absolute after:inset-0 focus-visible:underline">{{ $product->name }}</a>
-                                    <p class="break-all text-steel">{{ $product->sku }}</p>
+                                    <p class="break-all text-steel">SKU {{ $product->sku }}</p>
                                 </div>
                             </div>
                         </td>
                         <td class="py-2 pr-4"><x-stock-status :product="$product" /></td>
                         <td class="py-2 pl-4 text-right font-semibold {{ $product->isLowStock() ? 'text-reorder' : '' }}">{{ number_format($product->quantity) }}</td>
-                        <td class="py-2 pl-4 text-right text-steel">{{ number_format($product->low_stock_threshold) }}</td>
-                        <td class="py-2 pl-4 text-right">{{ App\Support\Settings::money($product->price) }}</td>
-                        <td class="py-2 pl-4 text-steel">
+                        <td class="py-2 pl-4 text-right text-steel max-sm:hidden">{{ number_format($product->low_stock_threshold) }}</td>
+                        <td class="py-2 pl-4 text-right max-sm:hidden">{{ App\Support\Settings::money($product->price) }}</td>
+                        <td class="py-2 pl-6 text-steel max-sm:hidden">
                             @if ($latest)
                                 <span class="text-ink">{{ $latest->label() }}</span>, {{ $latest->created_at->diffForHumans() }}
                             @else
