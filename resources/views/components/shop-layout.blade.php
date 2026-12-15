@@ -23,7 +23,8 @@
         'password-updated' => 'Password saved.',
         'verification-link-sent' => 'A new verification link has been sent to your email address.',
     ][session('status')] ?? session('status');
-    $item = 'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-board';
+    // Short laptop screens: tighter rows so the whole menu fits without scrolling.
+    $item = 'flex items-center gap-3 rounded-lg px-3 py-2 lg:[@media(max-height:760px)]:py-1.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-board';
     // A collapsed nav bar shows icons only; the browser remembers the choice in a cookie.
     $mini = request()->cookie('nav_mini') === '1';
     // Text that hides when collapsed but stays for screen readers.
@@ -122,9 +123,11 @@
                 </form>
             @endif
             @foreach ($sections as $heading => $links)
-                <p class="mb-1 mt-4 px-3 text-xs font-semibold uppercase tracking-wider text-steel first-of-type:mt-1 {{ $miniText }}">{{ $heading }}</p>
-                {{-- Collapsed, a thin line stands in for the group name. --}}
-                <div class="mx-3 my-3 hidden h-px bg-rule lg:group-data-[mini=true]/nav:block" aria-hidden="true"></div>
+                <p class="mb-1 mt-4 lg:[@media(max-height:760px)]:mt-2.5 px-3 text-xs font-semibold uppercase tracking-wider text-steel first-of-type:mt-1 {{ $miniText }}">{{ $heading }}</p>
+                {{-- Collapsed, a thin line stands in for the group name; none above the first group. --}}
+                @unless ($loop->first)
+                    <div class="mx-3 my-3 lg:[@media(max-height:760px)]:my-2 hidden h-px bg-rule lg:group-data-[mini=true]/nav:block" aria-hidden="true"></div>
+                @endunless
                 <ul class="space-y-0.5">
                     @foreach ($links as $route => [$label, $icon])
                         @php($current = request()->routeIs(Str::before($route, '.').'*'))
@@ -140,7 +143,7 @@
 
             {{-- Wide screens only: shrink the nav bar to icons, or open it again. --}}
             <button type="button" @click="toggleMini()" :aria-expanded="(! mini).toString()" aria-controls="main-nav"
-                class="{{ $item }} mt-auto hidden w-full text-steel hover:bg-mist hover:text-ink lg:flex lg:group-data-[mini=true]/nav:justify-center lg:group-data-[mini=true]/nav:px-0">
+                class="{{ $item }} sticky bottom-0 mt-auto hidden w-full bg-white text-steel hover:bg-mist hover:text-ink lg:flex lg:group-data-[mini=true]/nav:justify-center lg:group-data-[mini=true]/nav:px-0">
                 <x-icon name="collapse" class="transition-transform lg:group-data-[mini=true]/nav:rotate-180" />
                 <span class="{{ $miniText }}" x-text="mini ? 'Expand menu' : 'Collapse menu'">{{ $mini ? 'Expand menu' : 'Collapse menu' }}</span>
             </button>
