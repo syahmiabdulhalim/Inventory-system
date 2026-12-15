@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Users;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,8 @@ class UserController extends Controller
             $user = User::create(['name' => $validated['name'], 'email' => $validated['email'], 'password' => Str::password(32)]);
             $user->forceFill(['branch_id' => $validated['branch_id'] ?? null])->save();
 
+            AuditLog::record('user.role', "{$user->name} ({$user->email})", ['user_type' => [null, $validated['role']]], $user);
+
             return $user->assignRole($validated['role']);
         });
         Password::sendResetLink(['email' => $user->email]);
@@ -54,10 +57,14 @@ class UserController extends Controller
             throw ValidationException::withMessages(['role' => 'You can\'t change your own role. Ask another admin.'])->errorBag($bag);
         }
 
+        $before = $user->roles->pluck('name')->first();
         DB::transaction(function () use ($user, $validated) {
             $user->forceFill(['branch_id' => $validated['branch_id'] ?? null])->save();
             $user->syncRoles([$validated['role']]);
         });
+        if ($before !== $validated['role']) {
+            AuditLog::record('user.role', "{$user->name} ({$user->email})", ['user_type' => [$before, $validated['role']]], $user);
+        }
 
         // Back to the same filter and page of the people list.
         return redirect()->back(fallback: route('branches.index', ['tab' => 'people']))->with('status', "{$user->name} updated.");

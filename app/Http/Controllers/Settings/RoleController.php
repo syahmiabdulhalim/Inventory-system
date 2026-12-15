@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Support\Access;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -29,6 +30,7 @@ class RoleController extends Controller
         $role = Role::create(['name' => $validated['name'], 'guard_name' => 'web']);
         $role->forceFill(['branch_scope' => $scope])->save();
         $role->syncPermissions($permissions);
+        AuditLog::record('role.created', $role->name, ['permissions' => [null, implode(', ', $permissions)], 'branch_scope' => [null, $scope]]);
 
         return redirect()->route('settings.show', ['module' => 'roles', 'open' => $role->id])
             ->with('status', "{$role->name} added. Check its ticks, then give it to people on the Branches page.");
@@ -52,8 +54,18 @@ class RoleController extends Controller
             throw ValidationException::withMessages(['permissions' => 'This is your own user type. Keep "Settings: change", or ask an admin.'])->errorBag($bag);
         }
 
+        $before = ['name' => $role->name, 'branch_scope' => $role->branch_scope, 'permissions' => $role->permissions->pluck('name')];
         $role->forceFill(['branch_scope' => $validated['branch_scope']] + (isset($validated['name']) ? ['name' => $validated['name']] : []))->save();
         $role->syncPermissions($permissions);
+        $changes = array_filter([
+            'name' => $before['name'] !== $role->name ? [$before['name'], $role->name] : null,
+            'branch_scope' => $before['branch_scope'] !== $role->branch_scope ? [$before['branch_scope'], $role->branch_scope] : null,
+            'permissions_added' => ($added = collect($permissions)->diff($before['permissions']))->isNotEmpty() ? [null, $added->implode(', ')] : null,
+            'permissions_removed' => ($removed = $before['permissions']->diff($permissions))->isNotEmpty() ? [$removed->implode(', '), null] : null,
+        ]);
+        if ($changes) {
+            AuditLog::record('role.updated', $role->name, $changes);
+        }
 
         return redirect()->route('settings.show', ['module' => 'roles', 'open' => $role->id])->with('status', ucfirst($role->name).' saved.');
     }
@@ -65,6 +77,7 @@ class RoleController extends Controller
             throw ValidationException::withMessages(['type' => 'People still have '.$role->name.'. Give them another type first.'])->errorBag('type'.$role->id);
         }
         $role->delete();
+        AuditLog::record('role.deleted', $role->name);
 
         return redirect()->route('settings.show', 'roles')->with('status', ucfirst($role->name).' removed.');
     }

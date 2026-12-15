@@ -6,6 +6,7 @@
 <x-shop-layout title="Products">
     @if ($canEdit)
         <x-slot:actions>
+            <a href="{{ route('products.import') }}" class="rounded-lg border border-steel bg-white px-4 py-2.5 text-sm font-semibold hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">Import</a>
             <x-shop-button :href="route('products.create')" data-popout-page="form"><x-icon name="plus" class="!h-4 !w-4" />Add product</x-shop-button>
         </x-slot:actions>
     @endif

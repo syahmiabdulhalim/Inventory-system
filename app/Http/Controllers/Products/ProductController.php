@@ -189,7 +189,7 @@ class ProductController extends Controller
     ];
 
     /** Limits that depend on the shop's currency (Settings, General). */
-    private function messages(): array
+    public function messages(): array
     {
         $max = Settings::money(Settings::maxPrice());
         $decimals = Settings::decimals();
@@ -222,7 +222,7 @@ class ProductController extends Controller
     }
 
     /** Limits match the database columns, so a typo is refused instead of saved wrong. */
-    private function rules(?Product $product = null): array
+    public function rules(?Product $product = null): array
     {
         $decimals = Settings::decimals();
 

@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\Branches\BranchController;
 use App\Http\Controllers\Channels\ChannelController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Products\ProductController;
+use App\Http\Controllers\Products\ProductImportController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Purchasing\PurchaseOrderController;
 use App\Http\Controllers\Purchasing\SupplierController;
@@ -36,8 +38,19 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::post('/two-factor', [TwoFactorController::class, 'enable'])->name('two-factor.enable');
+    Route::post('/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('two-factor.confirm');
+    Route::post('/two-factor/recovery-codes', [TwoFactorController::class, 'recoveryCodes'])->name('two-factor.recovery-codes');
+    Route::delete('/two-factor', [TwoFactorController::class, 'disable'])->name('two-factor.disable');
 
     // Each route needs a permission from the person's user type: see Settings, User types (App\Support\Access).
+    // Before the resource, so "import" is not taken for a product id.
+    Route::middleware('can:products.manage')->group(function () {
+        Route::get('/products/import', [ProductImportController::class, 'create'])->name('products.import');
+        Route::get('/products/import/template', [ProductImportController::class, 'template'])->name('products.import.template');
+        Route::post('/products/import/check', [ProductImportController::class, 'check'])->name('products.import.check');
+        Route::post('/products/import', [ProductImportController::class, 'store'])->name('products.import.store');
+    });
     Route::resource('products', ProductController::class)
         ->middlewareFor(['index', 'show'], 'can:products.view')
         ->middlewareFor(['create', 'store', 'edit', 'update', 'destroy'], 'can:products.manage');

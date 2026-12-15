@@ -2,6 +2,7 @@
 
 namespace App\Models\Purchasing;
 
+use App\Models\Concerns\Audited;
 use App\Models\Products\Product;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Supplier extends Model
 {
-    use SoftDeletes;
+    use Audited, SoftDeletes;
 
     protected $fillable = ['name', 'contact_name', 'phone', 'email', 'notes'];
 
@@ -45,5 +46,16 @@ class Supplier extends Model
     public function purchaseOrders(): HasMany
     {
         return $this->hasMany(PurchaseOrder::class);
+    }
+
+    /** @return list<string> */
+    public function auditFields(): array
+    {
+        return ['name', 'contact_name', 'email', 'phone'];
+    }
+
+    public function auditName(): string
+    {
+        return $this->name;
     }
 }

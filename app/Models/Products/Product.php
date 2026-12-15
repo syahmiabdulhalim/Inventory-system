@@ -3,6 +3,7 @@
 namespace App\Models\Products;
 
 use App\Models\Branches\Branch;
+use App\Models\Concerns\Audited;
 use App\Models\Purchasing\Supplier;
 use App\Models\Stock\Stock;
 use App\Models\Stock\StockMovement;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 
 class Product extends Model
 {
-    use SoftDeletes;
+    use Audited, SoftDeletes;
 
     protected $fillable = ['name', 'description', 'sku', 'barcode', 'price', 'cost_price', 'photo', 'supplier_id'];
 
@@ -109,5 +110,16 @@ class Product extends Model
     public function latestMovement(): BelongsTo
     {
         return $this->belongsTo(StockMovement::class, 'latest_movement_id');
+    }
+
+    /** @return list<string> */
+    public function auditFields(): array
+    {
+        return ['name', 'sku', 'barcode', 'price', 'cost_price', 'supplier_id'];
+    }
+
+    public function auditName(): string
+    {
+        return "{$this->name} ({$this->sku})";
     }
 }

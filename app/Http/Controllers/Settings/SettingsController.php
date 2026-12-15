@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Jobs\PushStockToChannel;
 use App\Jobs\PushStockToWalmart;
+use App\Models\AuditLog;
 use App\Models\Channels\ChannelListing;
 use App\Models\Stock\Stock;
 use App\Support\Settings;
@@ -14,9 +15,18 @@ use Spatie\Permission\Models\Role;
 /** One tab per module; admins only. */
 class SettingsController extends Controller
 {
-    public function show(string $module = 'general')
+    public function show(Request $request, string $module = 'general')
     {
+        abort_unless(isset(Settings::MODULES[$module]), 404);
+        $search = trim($request->validate(['search' => 'nullable|string|max:100'])['search'] ?? '');
+
         return view('settings.show', [
+            // Newest first; search finds a person, a thing or a kind of change.
+            'logs' => $module === 'activity' ? AuditLog::with('user')
+                ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query->where('subject', 'like', "%{$search}%")
+                    ->orWhere('action', 'like', "%{$search}%")->orWhereHas('user', fn ($user) => $user->where('name', 'like', "%{$search}%"))))
+                ->latest('id')->paginate(50)->withQueryString() : null,
+            'search' => $search,
             'module' => $module,
             'fields' => collect(Settings::definitions())->where('module', $module),
             'roles' => $module === 'roles' ? Role::with('permissions')->withCount('users')->orderBy('id')->get() : null,

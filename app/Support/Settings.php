@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\AuditLog;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  */
 class Settings
 {
-    public const MODULES = ['general' => 'General', 'stock' => 'Stock', 'products' => 'Products', 'reorder' => 'Reordering', 'alerts' => 'Alerts', 'roles' => 'User types', 'marketplaces' => 'Marketplaces', 'backup' => 'Backup'];
+    public const MODULES = ['general' => 'General', 'stock' => 'Stock', 'products' => 'Products', 'reorder' => 'Reordering', 'alerts' => 'Alerts', 'roles' => 'User types', 'marketplaces' => 'Marketplaces', 'security' => 'Security', 'backup' => 'Backup', 'activity' => 'Activity log'];
 
     /** Code => [symbol, decimals]. Prices are stored as typed; nothing is converted. */
     public const CURRENCIES = [
@@ -70,6 +71,8 @@ class Settings
                 'hint' => 'At 7 am to admins and managers: yesterday\'s sales, what needs reordering, draft orders and late deliveries.'],
             'alerts.chase_late' => $bool + ['module' => 'alerts', 'label' => 'Email the supplier when an order is late', 'default' => false,
                 'hint' => 'The morning after the expected day, the supplier is asked when it comes. Replies go to whoever made the order.'],
+            'security.require_two_factor' => $bool + ['module' => 'security', 'label' => 'Require two-step sign-in for people who can change settings', 'default' => false,
+                'hint' => 'They must add an authenticator app (like Google Authenticator) on their Profile before they can carry on. Turn yours on first.'],
             'alerts.min_margin' => ['module' => 'alerts', 'type' => 'int', 'label' => 'Lowest profit before an alert (%)', 'default' => 20, 'rules' => 'required|integer|min:0|max:90',
                 'hint' => 'When a product\'s cost goes up and leaves less profit than this, people who see costs are told the price that fixes it. 0 turns it off.'],
             'alerts.unusual_loss' => $bool + ['module' => 'alerts', 'label' => 'Alert unusual losses every Monday', 'default' => true,
@@ -141,12 +144,19 @@ class Settings
 
     public static function set(array $values): void
     {
+        // What changed, for the activity log; secrets show only that they changed.
+        $changes = collect($values)->filter(fn ($value, $key) => (string) self::get($key) !== (string) (is_bool($value) ? (int) $value : $value))
+            ->mapWithKeys(fn ($value, $key) => [$key => self::definitions()[$key]['type'] === 'secret' ? ['(hidden)', filled($value) ? '(changed)' : '(removed)'] : [self::get($key), $value]])
+            ->all();
         foreach ($values as $key => $value) {
             $value = self::definitions()[$key]['type'] === 'secret' && filled($value) ? Crypt::encryptString($value) : $value;
             DB::table('settings')->updateOrInsert(['key' => $key], ['value' => is_bool($value) ? (int) $value : $value, 'updated_at' => now(), 'created_at' => now()]);
         }
         Cache::forget('settings');
         self::applyToConfig();
+        if ($changes) {
+            AuditLog::record('settings.updated', collect($changes)->keys()->map(fn ($key) => self::MODULES[self::definitions()[$key]['module']])->unique()->implode(', '), $changes);
+        }
     }
 
     /** Puts saved marketplace keys over the .env ones. */

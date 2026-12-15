@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\RequireTwoFactor;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: ['shopify/webhooks']);
         // Set by the browser to remember a collapsed nav bar; only ever "0" or "1".
         $middleware->encryptCookies(except: ['nav_mini']);
+        $middleware->web(append: [RequireTwoFactor::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

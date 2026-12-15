@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AuditLog;
 use App\Models\Branches\Branch;
 use App\Models\Channels\ChannelConnection;
 use App\Models\User;
@@ -166,3 +167,5 @@ Schedule::command('inventory:cycle-count')->dailyAt('06:30')->timezone(config('a
 // Read alerts older than 90 days are not needed any more.
 Schedule::call(fn () => DB::table('notifications')->whereNotNull('read_at')->where('read_at', '<', now()->subDays(90))->delete())
     ->daily()->name('prune-read-alerts');
+// The activity log keeps two years.
+Schedule::call(fn () => AuditLog::where('created_at', '<', now()->subDays(AuditLog::KEEP_DAYS))->delete())->daily()->name('prune-activity-log');

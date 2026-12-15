@@ -38,8 +38,12 @@ class SettingsTest extends TestCase
     public function test_only_admins_open_settings_and_every_module_has_a_tab(): void
     {
         foreach (Settings::MODULES as $module => $label) {
-            // User types has its own forms instead of the settings one.
-            $this->get(route('settings.show', $module))->assertOk()->assertSee($module === 'roles' ? 'Add a user type' : 'Save '.strtolower($label).' settings');
+            // User types has its own forms instead of the settings one; the activity log is only read.
+            $this->get(route('settings.show', $module))->assertOk()->assertSee(match ($module) {
+                'roles' => 'Add a user type',
+                'activity' => 'Who changed prices',
+                default => 'Save '.strtolower($label).' settings',
+            });
         }
         $manager = User::factory()->create()->assignRole('manager');
         $this->actingAs($manager)->get(route('settings.show'))->assertForbidden();

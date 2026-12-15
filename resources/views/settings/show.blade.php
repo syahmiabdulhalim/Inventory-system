@@ -9,6 +9,8 @@
 
         @if ($module === 'roles')
             @include('settings.roles')
+        @elseif ($module === 'activity')
+            @include('settings.activity')
         @else
         <x-panel aria-labelledby="settings-heading">
             <h2 id="settings-heading" class="font-semibold">{{ App\Support\Settings::MODULES[$module] }}</h2>

@@ -2,6 +2,7 @@
 
 namespace App\Models\Branches;
 
+use App\Models\Concerns\Audited;
 use App\Models\Stock\Stock;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 class Branch extends Model
 {
+    use Audited;
+
     protected $fillable = ['name', 'shopify_location_id'];
 
     protected $casts = ['walmart_linked' => 'boolean'];
@@ -59,5 +62,16 @@ class Branch extends Model
     public static function currentOrFail(): self
     {
         return static::current() ?? abort(403, 'You are not in a branch yet. Ask an admin to add you to one.');
+    }
+
+    /** @return list<string> */
+    public function auditFields(): array
+    {
+        return ['name', 'walmart_linked'];
+    }
+
+    public function auditName(): string
+    {
+        return $this->name;
     }
 }
