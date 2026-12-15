@@ -41,7 +41,7 @@
                     <fieldset @error('reason') aria-describedby="reason-error" @enderror>
                         <legend class="text-sm font-medium">Reason</legend>
                         <div class="mt-2 grid grid-cols-2 gap-2">
-                            @foreach (App\Models\StockMovement::REASONS as $value => $label)
+                            @foreach (App\Models\Stock\StockMovement::REASONS as $value => $label)
                                 <label class="flex items-center gap-2 rounded-lg border border-rule px-3 py-2.5 text-sm has-[:checked]:border-board has-[:checked]:bg-mist">
                                     <input type="radio" name="reason" value="{{ $value }}" required @checked(old('reason') === $value) class="border-steel text-board focus:ring-board">
                                     {{ $label }}

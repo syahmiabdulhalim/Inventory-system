@@ -3,8 +3,8 @@
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\StockMovementController;
-use App\Models\Product;
-use App\Models\StockMovement;
+use App\Models\Products\Product;
+use App\Models\Stock\StockMovement;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Middleware\RoleMiddleware;
 

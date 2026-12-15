@@ -1,7 +1,9 @@
 <?php
 
-namespace App\Models;
+namespace App\Models\Stock;
 
+use App\Models\Products\Product;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 

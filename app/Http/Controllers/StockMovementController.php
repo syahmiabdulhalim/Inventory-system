@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
-use App\Models\StockMovement;
+use App\Models\Products\Product;
+use App\Models\Stock\StockMovement;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
