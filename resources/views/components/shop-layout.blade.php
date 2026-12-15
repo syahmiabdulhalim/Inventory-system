@@ -89,12 +89,12 @@
         </div>
     </header>
 
-    <div class="lg:grid lg:transition-[grid-template-columns] {{ $mini ? 'lg:grid-cols-[4.5rem_minmax(0,1fr)]' : 'lg:grid-cols-[15rem_minmax(0,1fr)]' }}"
-        :class="mini ? 'lg:grid-cols-[4.5rem_minmax(0,1fr)]' : 'lg:grid-cols-[15rem_minmax(0,1fr)]'">
+    <div class="lg:grid lg:transition-[grid-template-columns] {{ $mini ? 'lg:grid-cols-[5.25rem_minmax(0,1fr)]' : 'lg:grid-cols-[15.75rem_minmax(0,1fr)]' }}"
+        :class="mini ? 'lg:grid-cols-[5.25rem_minmax(0,1fr)]' : 'lg:grid-cols-[15.75rem_minmax(0,1fr)]'">
         {{-- Nav bar: a column on wide screens, a slide-in panel on phones. --}}
         <div x-show="menu" x-cloak x-transition.opacity @click="menu = false" class="fixed inset-0 z-40 bg-ink/40 lg:hidden" aria-hidden="true"></div>
         <nav id="main-nav" aria-label="Main" :class="menu ? 'translate-x-0' : '-translate-x-full'" data-mini="{{ $mini ? 'true' : 'false' }}" :data-mini="mini.toString()"
-            class="group/nav fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col overflow-y-auto overflow-x-hidden bg-white p-3 shadow-xl transition-transform lg:sticky lg:top-16 lg:z-auto lg:h-[calc(100vh-4rem)] lg:w-auto lg:translate-x-0 lg:bg-transparent lg:shadow-none">
+            class="group/nav fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col overflow-y-auto overflow-x-hidden bg-white p-3 shadow-xl transition-transform lg:sticky lg:top-[4.75rem] lg:z-auto lg:m-3 lg:h-[calc(100vh-5.5rem)] lg:w-auto lg:translate-x-0 lg:rounded-2xl lg:border lg:border-rule lg:shadow-card">
             <div class="mb-2 flex items-center justify-between lg:hidden">
                 <span class="px-3 font-semibold">Menu</span>
                 <button type="button" @click="menu = false" class="rounded-lg p-2 text-steel hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">
@@ -124,7 +124,7 @@
                         @php($current = request()->routeIs(Str::before($route, '.').'*'))
                         <li>
                             <a href="{{ route($route) }}" @if ($current) aria-current="page" @endif title="{{ $label }}"
-                                class="{{ $item }} lg:group-data-[mini=true]/nav:justify-center lg:group-data-[mini=true]/nav:px-0 {{ $current ? 'bg-white text-board shadow-sm ring-1 ring-rule' : 'text-steel hover:bg-white/70 hover:text-ink' }}">
+                                class="{{ $item }} lg:group-data-[mini=true]/nav:justify-center lg:group-data-[mini=true]/nav:px-0 {{ $current ? 'bg-board/10 text-board' : 'text-steel hover:bg-mist hover:text-ink' }}">
                                 <x-icon :name="$icon" /><span class="{{ $miniText }}">{{ $label }}</span>
                             </a>
                         </li>
@@ -134,7 +134,7 @@
 
             {{-- Wide screens only: shrink the nav bar to icons, or open it again. --}}
             <button type="button" @click="toggleMini()" :aria-expanded="(! mini).toString()" aria-controls="main-nav"
-                class="{{ $item }} mt-auto hidden w-full text-steel hover:bg-white/70 hover:text-ink lg:flex lg:group-data-[mini=true]/nav:justify-center lg:group-data-[mini=true]/nav:px-0">
+                class="{{ $item }} mt-auto hidden w-full text-steel hover:bg-mist hover:text-ink lg:flex lg:group-data-[mini=true]/nav:justify-center lg:group-data-[mini=true]/nav:px-0">
                 <x-icon name="collapse" class="transition-transform lg:group-data-[mini=true]/nav:rotate-180" />
                 <span class="{{ $miniText }}" x-text="mini ? 'Expand menu' : 'Collapse menu'">{{ $mini ? 'Expand menu' : 'Collapse menu' }}</span>
             </button>

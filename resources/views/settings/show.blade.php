@@ -1,9 +1,9 @@
 <x-shop-layout title="Settings">
     <div class="grid items-start gap-3 lg:grid-cols-[14rem_minmax(0,1fr)] lg:[&>*:nth-child(n+3)]:col-start-2">
-        <nav aria-label="Settings" class="flex gap-1 overflow-x-auto lg:flex-col">
+        <nav aria-label="Settings" class="flex gap-1 overflow-x-auto rounded-2xl border border-rule bg-white p-2 shadow-card lg:sticky lg:top-[4.75rem] lg:flex-col">
             @foreach (App\Support\Settings::MODULES as $key => $label)
                 <a href="{{ route('settings.show', $key) }}" @if ($key === $module) aria-current="page" @endif
-                    class="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-board {{ $key === $module ? 'bg-white text-board shadow-sm ring-1 ring-rule' : 'text-steel hover:text-ink' }}">{{ $label }}</a>
+                    class="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-board {{ $key === $module ? 'bg-board/10 text-board' : 'text-steel hover:bg-mist hover:text-ink' }}">{{ $label }}</a>
             @endforeach
         </nav>
 

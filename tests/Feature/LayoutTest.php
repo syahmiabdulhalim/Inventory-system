@@ -35,10 +35,10 @@ class LayoutTest extends TestCase
         $this->actingAs(User::factory()->create()->assignRole('admin'));
 
         $this->get(route('dashboard'))->assertSee('data-mini="false"', false)->assertSee('Collapse menu')
-            ->assertSee('lg:grid-cols-[15rem_minmax(0,1fr)]', false);
+            ->assertSee('lg:grid-cols-[15.75rem_minmax(0,1fr)]', false);
         $this->withUnencryptedCookie('nav_mini', '1')->get(route('dashboard'))
             ->assertSee('data-mini="true"', false)->assertSee('Expand menu')
-            ->assertSee('lg:grid-cols-[4.5rem_minmax(0,1fr)]', false)
+            ->assertSee('lg:grid-cols-[5.25rem_minmax(0,1fr)]', false)
             // Labels stay for screen readers when only icons show.
             ->assertSee('<span class="lg:group-data-[mini=true]/nav:sr-only">Products</span>', false);
     }
