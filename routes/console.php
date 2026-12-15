@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Branches\Branch;
+use App\Models\Channels\ChannelConnection;
+use App\Services\Channels\ChannelSync;
 use App\Services\Shopify\ShopifyClient;
 use App\Services\Walmart\WalmartClient;
 use App\Services\Walmart\WalmartSync;
@@ -69,3 +71,25 @@ Artisan::command('db:backup {--keep=30 : Days of backups to keep}', function () 
 })->purpose('Copy the database to storage/app/private/backups');
 
 Schedule::command('db:backup')->dailyAt('03:00')->timezone(config('app.shop_timezone'));
+
+Artisan::command('channels:sync', function (ChannelSync $sync) {
+    foreach (ChannelConnection::all() as $connection) {
+        if (! $connection->marketplace()->enabled()) {
+            continue;
+        }
+        try {
+            $sync->refreshTokens($connection);
+            if (! $connection->listings_synced_at?->isAfter(now()->subHour())) {
+                $sync->matchListings($connection);
+            }
+            [$recorded, $waiting] = $sync->importOrders($connection);
+            $connection->update(['last_error' => null]);
+            $this->info("{$connection->label()}: recorded {$recorded} sales, {$waiting} order lines need a look.");
+        } catch (Throwable $e) {
+            $connection->update(['last_error' => str($e->getMessage())->limit(250)->toString()]);
+            $this->error("{$connection->label()}: {$e->getMessage()}");
+        }
+    }
+})->purpose('Renew Shopee and Lazada tokens, match listings and bring in orders');
+
+Schedule::command('channels:sync')->everyFifteenMinutes()->withoutOverlapping();

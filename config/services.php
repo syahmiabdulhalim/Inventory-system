@@ -43,6 +43,20 @@ return [
         'base_url' => env('WALMART_BASE_URL', 'https://marketplace.walmartapis.com'),
     ],
 
+    // Shopee Open Platform app (open.shopee.com). Sandbox host: https://partner.test-stable.shopeemobile.com
+    'shopee' => [
+        'partner_id' => env('SHOPEE_PARTNER_ID'),
+        'partner_key' => env('SHOPEE_PARTNER_KEY'),
+        'host' => env('SHOPEE_HOST', 'https://partner.shopeemobile.com'),
+    ],
+
+    // Lazada Open Platform app (open.lazada.com). Host is per country; Malaysia by default.
+    'lazada' => [
+        'app_key' => env('LAZADA_APP_KEY'),
+        'app_secret' => env('LAZADA_APP_SECRET'),
+        'host' => env('LAZADA_HOST', 'https://api.lazada.com.my/rest'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

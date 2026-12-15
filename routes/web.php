@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Branches\BranchController;
+use App\Http\Controllers\Channels\ChannelController;
 use App\Http\Controllers\Products\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Reports\ReportController;
@@ -57,10 +58,17 @@ Route::middleware('auth')->group(function () {
         ->name('branch.switch');
     Route::middleware(RoleMiddleware::using('admin|manager'))->group(function () {
         Route::get('/walmart', [WalmartController::class, 'index'])->name('walmart.index');
+        Route::get('/channels', [ChannelController::class, 'index'])->name('channels.index');
         Route::post('/walmart/stocks/{stock}', [WalmartController::class, 'push'])->name('walmart.push');
     });
     Route::middleware(RoleMiddleware::using('admin'))->group(function () {
         Route::put('/walmart', [WalmartController::class, 'link'])->name('walmart.link');
+        Route::whereIn('channel', ['shopee', 'lazada'])->group(function () {
+            Route::post('/channels/{channel}/connect', [ChannelController::class, 'connect'])->name('channels.connect');
+            Route::get('/channels/{channel}/callback', [ChannelController::class, 'callback'])->name('channels.callback');
+        });
+        Route::put('/channels/{connection}', [ChannelController::class, 'update'])->name('channels.update');
+        Route::delete('/channels/{connection}', [ChannelController::class, 'destroy'])->name('channels.destroy');
         Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
         Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');

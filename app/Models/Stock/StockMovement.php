@@ -44,7 +44,8 @@ class StockMovement extends Model
         return match ($this->reason) {
             'existing' => null,
             'shopify' => 'Shopify',
-            default => $this->user->name ?? 'Deleted user',
+            // Marketplace orders have no user; name the marketplace instead.
+            default => $this->user->name ?? ($this->channel ? ucfirst($this->channel) : 'Deleted user'),
         };
     }
 

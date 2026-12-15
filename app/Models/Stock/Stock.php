@@ -2,9 +2,11 @@
 
 namespace App\Models\Stock;
 
+use App\Jobs\PushStockToChannel;
 use App\Jobs\PushStockToShopify;
 use App\Jobs\PushStockToWalmart;
 use App\Models\Branches\Branch;
+use App\Models\Channels\ChannelListing;
 use App\Models\Products\Product;
 use App\Models\User;
 use App\Notifications\LowStock;
@@ -65,6 +67,11 @@ class Stock extends Model
             if ($channel !== 'walmart' && $stock->branch->walmart_linked) {
                 PushStockToWalmart::dispatch($stock->id);
             }
+
+            // Same for Shopee and Lazada: every other connected marketplace gets the new number.
+            ChannelListing::where('product_id', $stock->product_id)
+                ->whereHas('connection', fn ($query) => $query->where('branch_id', $stock->branch_id)->where('channel', '!=', $channel ?? ''))
+                ->pluck('id')->each(fn ($id) => PushStockToChannel::dispatch($id));
 
             // Changes that came from Shopify are not sent back to it.
             if ($reason !== 'shopify' && $stock->branch()->whereNotNull('shopify_location_id')->exists()) {
