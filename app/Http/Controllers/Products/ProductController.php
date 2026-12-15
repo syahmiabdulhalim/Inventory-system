@@ -41,15 +41,11 @@ class ProductController extends Controller
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'sku' => 'required|string|max:255|unique:products',
-            'quantity' => 'required|integer|min:0',
-            'low_stock_threshold' => 'required|integer|min:0',
-            'price' => 'required|numeric|min:0',
-            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-        ], [], ['low_stock_threshold' => 'reorder point', 'quantity' => 'opening stock']);
+        $validated = $request->validate(
+            $this->rules() + ['quantity' => 'required|integer|min:0|max:1000000'],
+            self::MESSAGES,
+            ['low_stock_threshold' => 'reorder point', 'quantity' => 'opening stock'],
+        );
 
         $branch = Branch::currentOrFail();
         $validated = $this->storePhoto($request, $validated);
@@ -85,6 +81,7 @@ class ProductController extends Controller
     {
         $branch = Branch::currentOrFail();
         $product = Product::atBranch($branch)->findOrFail($id);
+
         return view('products.edit', compact('product', 'branch'));
     }
 
@@ -93,14 +90,7 @@ class ProductController extends Controller
      */
     public function update(Request $request, Product $product)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'sku' => 'required|string|max:255|unique:products,sku,' . $product->id,
-            'low_stock_threshold' => 'required|integer|min:0',
-            'price' => 'required|numeric|min:0',
-            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-        ], [], ['low_stock_threshold' => 'reorder point']);
+        $validated = $request->validate($this->rules($product), self::MESSAGES, ['low_stock_threshold' => 'reorder point']);
 
         $product->stockAt(Branch::currentOrFail())->update(['low_stock_threshold' => $validated['low_stock_threshold']]);
         unset($validated['low_stock_threshold']);
@@ -121,7 +111,34 @@ class ProductController extends Controller
     {
         $product = Product::findOrFail($id);
         $product->delete();
+
         return redirect()->route('products.index');
+    }
+
+    private const MESSAGES = [
+        'sku.regex' => 'Use letters, numbers, dots, dashes or underscores only, with no spaces.',
+        'price.decimal' => 'Use at most 2 decimal places, like 12.50.',
+        'price.max' => 'The price can be at most RM999,999.99. Check for an extra digit.',
+    ];
+
+    /** Limits match the database columns, so a typo is refused instead of saved wrong. */
+    private function rules(?Product $product = null): array
+    {
+        return [
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string|max:2000',
+            'sku' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9][A-Za-z0-9._-]*$/', function ($attribute, $value, $fail) use ($product) {
+                // "pen-1" and "PEN-1" are the same code to people (and to a barcode scanner set to caps).
+                $taken = Product::withTrashed()->whereRaw('lower(sku) = ?', [strtolower($value)])
+                    ->when($product, fn ($query) => $query->whereKeyNot($product->id))->first();
+                if ($taken) {
+                    $fail("This SKU is already used by {$taken->name}".($taken->trashed() ? ' (deleted)' : '').'.');
+                }
+            }],
+            'low_stock_threshold' => 'required|integer|min:0|max:1000000',
+            'price' => 'required|numeric|decimal:0,2|min:0|max:999999.99',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ];
     }
 
     /** Swaps the uploaded file for its saved path. Without an upload, the current photo stays. */

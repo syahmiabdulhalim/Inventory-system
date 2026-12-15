@@ -54,7 +54,7 @@
                             @enderror
                         </fieldset>
                         <x-product-field name="amount" label="Amount" type="number" hint="For a stock count, enter the number on the shelf." required min="0" max="1000000" />
-                        <x-product-field name="note" label="Note (optional)" maxlength="255" />
+                        <x-product-field name="note" label="Note" hint="Needed for damaged or lost, and when a count changes the number." maxlength="255" />
                         <x-shop-button>Record change</x-shop-button>
                     </form>
                 </x-panel>

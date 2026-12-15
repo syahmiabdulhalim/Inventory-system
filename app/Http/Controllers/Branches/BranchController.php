@@ -36,19 +36,17 @@ class BranchController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate(['name' => 'required|string|max:255|unique:branches']);
-        $branch = Branch::create($validated);
+        $validated = $request->validate([
+            'branch_name' => ['required', 'string', 'max:100', function ($attribute, $value, $fail) {
+                // "North" and "north " would look like two branches to the system but one to people.
+                if (Branch::whereRaw('lower(name) = ?', [mb_strtolower(trim($value))])->exists()) {
+                    $fail('There is already a branch with this name.');
+                }
+            }],
+        ], [], ['branch_name' => 'branch name']);
+        $branch = Branch::create(['name' => $validated['branch_name']]);
 
         return redirect()->route('branches.index')->with('status', "{$branch->name} added. Every product starts at 0 there.");
-    }
-
-    /** Puts a person in a branch, or takes them out of all branches. */
-    public function assign(Request $request, User $user)
-    {
-        $validated = $request->validate(['branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')]]);
-        $user->forceFill(['branch_id' => $validated['branch_id'] ?? null])->save();
-
-        return redirect()->route('branches.index')->with('status', "{$user->name} updated.");
     }
 
     /**

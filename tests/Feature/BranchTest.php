@@ -33,7 +33,7 @@ class BranchTest extends TestCase
 
     private function addBranch(string $name): Branch
     {
-        $this->actingAs($this->admin)->post(route('branches.store'), ['name' => $name])->assertRedirect(route('branches.index'));
+        $this->actingAs($this->admin)->post(route('branches.store'), ['branch_name' => $name])->assertRedirect(route('branches.index'));
 
         return Branch::where('name', $name)->sole();
     }
@@ -51,7 +51,7 @@ class BranchTest extends TestCase
         $this->assertSame([0, 4], [$stock->quantity, $stock->low_stock_threshold]);
         $this->assertSame(10, $this->quantity($this->pen));
 
-        $this->post(route('branches.store'), ['name' => 'North'])->assertSessionHasErrors('name');
+        $this->post(route('branches.store'), ['branch_name' => 'north'])->assertSessionHasErrors(['branch_name' => 'There is already a branch with this name.']);
     }
 
     public function test_admins_and_managers_switch_branch_and_see_only_its_stock(): void
@@ -103,12 +103,16 @@ class BranchTest extends TestCase
     {
         $north = $this->addBranch('North');
         $staff = $this->staffAt(null);
+        $bag = 'person'.$staff->id;
 
-        $this->get(route('branches.index'))->assertOk()->assertSee('North')->assertSee($staff->name);
-        $this->put(route('users.branch.update', $staff), ['branch_id' => $north->id])->assertRedirect(route('branches.index'));
+        $this->get(route('branches.index'))->assertOk()->assertSee('North')->assertSee($staff->email);
+        $this->put(route('users.update', $staff), ['role' => 'staff', 'branch_id' => $north->id])->assertRedirect(route('branches.index'));
         $this->assertSame($north->id, $staff->fresh()->branch_id);
-        $this->put(route('users.branch.update', $staff), ['branch_id' => 999])->assertSessionHasErrors('branch_id');
-        $this->put(route('users.branch.update', $staff), ['branch_id' => ''])->assertRedirect();
+        $this->put(route('users.update', $staff), ['role' => 'staff', 'branch_id' => 999])->assertSessionHasErrorsIn($bag, 'branch_id');
+        $this->put(route('users.update', $staff), ['role' => 'staff', 'branch_id' => ''])
+            ->assertSessionHasErrorsIn($bag, ['branch_id' => 'Staff need a branch. Choose the branch they work at.']);
+        $this->put(route('users.update', $staff), ['role' => 'manager', 'branch_id' => ''])->assertSessionHasNoErrors();
+        $this->assertTrue($staff->fresh()->hasRole('manager'));
         $this->assertNull($staff->fresh()->branch_id);
     }
 
@@ -122,6 +126,7 @@ class BranchTest extends TestCase
             ->assertRedirect(route('products.show', $this->pen))->assertSessionHas('status', 'Sent 4 to North. 6 left here.');
         $this->assertSame([6, 4], [$this->quantity($this->pen), $this->quantity($this->pen, $north)]);
 
+        $this->travel(11)->seconds();
         $send(['to_branch_id' => $north->id, 'transfer_amount' => 7])
             ->assertSessionHasErrors(['transfer_amount' => 'Only 6 in stock. If that is wrong, record a stock count first.']);
         $send(['to_branch_id' => $this->main->id, 'transfer_amount' => 1])->assertSessionHasErrors('to_branch_id');

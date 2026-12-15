@@ -47,7 +47,5 @@
         </div>
     </form>
 
-    @if (Route::has('register'))
-        <p class="mt-5 border-t border-rule pt-4 text-sm">New here? <a href="{{ route('register') }}" class="font-medium text-board underline underline-offset-4 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">Create an account</a></p>
-    @endif
+    <p class="mt-5 border-t border-rule pt-4 text-sm text-steel">Need an account? Ask your admin to add you.</p>
 </x-guest-layout>

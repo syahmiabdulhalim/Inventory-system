@@ -35,16 +35,17 @@ class StockMovementTest extends TestCase
         return Product::sole();
     }
 
-    private function record(Product $product, string $reason, mixed $amount)
+    private function record(Product $product, string $reason, mixed $amount, ?string $note = null)
     {
-        return $this->post(route('products.movements.store', $product), compact('reason', 'amount'));
+        return $this->post(route('products.movements.store', $product), compact('reason', 'amount', 'note'));
     }
 
     public function test_each_reason_changes_stock_and_is_kept_in_the_history(): void
     {
         $product = $this->product(10);
         foreach ([['received', 20], ['sold', 3], ['damaged', 2], ['count', 24], ['count', 0]] as [$reason, $amount]) {
-            $this->record($product, $reason, $amount)->assertRedirect(route('products.show', $product));
+            $this->travel(11)->seconds();
+            $this->record($product, $reason, $amount, 'Checked')->assertRedirect(route('products.show', $product));
         }
 
         $this->assertSame(0, $this->quantity($product));

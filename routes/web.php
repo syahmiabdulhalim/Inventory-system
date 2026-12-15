@@ -5,6 +5,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Products\ProductController;
 use App\Http\Controllers\Reports\ReportController;
 use App\Http\Controllers\Shopify\ShopifyWebhookController;
+use App\Http\Controllers\Users\UserController;
 use App\Http\Controllers\Stock\StockMovementController;
 use App\Models\Branches\Branch;
 use App\Models\Products\Product;
@@ -55,7 +56,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware(RoleMiddleware::using('admin'))->group(function () {
         Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
         Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
-        Route::put('/users/{user}/branch', [BranchController::class, 'assign'])->name('users.branch.update');
+        Route::post('/users', [UserController::class, 'store'])->name('users.store');
+        Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
         Route::put('/branches/{branch}/shopify', [BranchController::class, 'linkShopify'])->name('branches.shopify.update');
     });
 });
