@@ -2,6 +2,10 @@
 <x-shop-layout title="Purchase orders">
     @if ($canBuy)
         <x-slot:actions>
+            <form action="{{ route('purchase-orders.drafts') }}" method="POST">
+                @csrf
+                <button type="submit" class="rounded-lg border border-steel bg-white px-4 py-2.5 text-sm font-semibold hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">Draft from reorder list</button>
+            </form>
             <x-shop-button :href="route('purchase-orders.create')"><x-icon name="plus" class="!h-4 !w-4" />New order</x-shop-button>
         </x-slot:actions>
     @endif

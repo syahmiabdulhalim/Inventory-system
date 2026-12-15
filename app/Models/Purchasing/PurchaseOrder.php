@@ -21,9 +21,9 @@ class PurchaseOrder extends Model
         'cancelled' => ['Cancelled', false],
     ];
 
-    protected $fillable = ['supplier_id', 'branch_id', 'user_id', 'status', 'expected_on', 'note', 'ordered_at'];
+    protected $fillable = ['supplier_id', 'branch_id', 'user_id', 'status', 'expected_on', 'note', 'ordered_at', 'received_at'];
 
-    protected $casts = ['expected_on' => 'date', 'ordered_at' => 'datetime'];
+    protected $casts = ['expected_on' => 'date', 'ordered_at' => 'datetime', 'received_at' => 'datetime'];
 
     /** "PO-000042": short enough to say on the phone, the same everywhere. */
     public function number(): string
@@ -44,7 +44,8 @@ class PurchaseOrder extends Model
 
     public function isLate(): bool
     {
-        return $this->isOpen() && $this->expected_on?->isBefore(today());
+        // Compared as dates in the shop's time zone, not as UTC midnights.
+        return $this->isOpen() && $this->expected_on && $this->expected_on->toDateString() < today(config('app.shop_timezone'))->toDateString();
     }
 
     public function total(): float

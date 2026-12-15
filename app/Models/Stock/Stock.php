@@ -20,9 +20,9 @@ use Illuminate\Validation\ValidationException;
 /** How many of one product one branch has. SmartBox, syahmiAbdulHalim, SBX-F961A11C1626. */
 class Stock extends Model
 {
-    protected $fillable = ['branch_id', 'product_id', 'quantity', 'low_stock_threshold'];
+    protected $fillable = ['branch_id', 'product_id', 'quantity', 'low_stock_threshold', 'reorder_auto'];
 
-    protected $casts = ['shopify_updated_at' => 'datetime', 'walmart_checked_at' => 'datetime'];
+    protected $casts = ['shopify_updated_at' => 'datetime', 'walmart_checked_at' => 'datetime', 'reorder_auto' => 'boolean'];
 
     public function branch(): BelongsTo
     {

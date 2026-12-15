@@ -7,6 +7,7 @@ use App\Models\Branches\Branch;
 use App\Models\Products\Product;
 use App\Models\Purchasing\PurchaseOrder;
 use App\Models\Purchasing\Supplier;
+use App\Services\Purchasing\Reorder;
 use App\Support\Settings;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -46,7 +47,7 @@ class PurchaseOrderController extends Controller
     }
 
     /** ?supplier=ID starts with that supplier; ?reorder=1 fills in what is at or below its reorder point. */
-    public function create(Request $request)
+    public function create(Request $request, Reorder $reorder)
     {
         $request->validate(['supplier' => 'nullable|integer', 'reorder' => 'nullable|boolean']);
         $branch = Branch::currentOrFail();
@@ -54,15 +55,19 @@ class PurchaseOrderController extends Controller
         $lines = collect();
 
         if ($request->boolean('reorder')) {
-            $lines = Product::atBranch($branch)->whereColumn('stocks.quantity', '<=', 'stocks.low_stock_threshold')
+            $onOrder = $reorder->onOrder($branch);
+            $due = Product::atBranch($branch)->whereColumn('stocks.quantity', '<=', 'stocks.low_stock_threshold')
                 ->when($supplier, fn ($query) => $query->where('supplier_id', $supplier->id))
                 ->orderBy('name')->limit(200)->get()
-                // Enough to get back to twice the reorder point; at least one.
-                ->map(fn ($product) => [
-                    'product_id' => $product->id,
-                    'quantity' => max(1, $product->low_stock_threshold * 2 - $product->quantity),
-                    'unit_cost' => $product->cost_price ?? '',
-                ]);
+                // Already coming in enough? Then it is not due.
+                ->filter(fn ($product) => $product->quantity + ($onOrder[$product->id] ?? 0) <= $product->low_stock_threshold);
+            $daily = $reorder->dailySales($branch, $due->pluck('id')->all());
+            $lead = $reorder->leadDays($supplier?->id ?? $due->first()?->supplier_id);
+            $lines = $due->values()->map(fn ($product) => [
+                'product_id' => $product->id,
+                'quantity' => $reorder->quantity($product->quantity, $product->low_stock_threshold, $onOrder[$product->id] ?? 0, $daily[$product->id] ?? 0, $lead),
+                'unit_cost' => $product->cost_price ?? '',
+            ]);
             $supplier ??= Supplier::find($lines->isNotEmpty() ? Product::find($lines->first()['product_id'])->supplier_id : null);
         }
 
@@ -196,13 +201,26 @@ class PurchaseOrderController extends Controller
                 throw ValidationException::withMessages(['receive' => 'Enter how many arrived for at least one item.']);
             }
 
-            $order->update(['status' => $order->lines()->whereColumn('received', '<', 'quantity')->exists() ? 'partial' : 'received']);
+            $complete = ! $order->lines()->whereColumn('received', '<', 'quantity')->exists();
+            $order->update(['status' => $complete ? 'received' : 'partial', 'received_at' => $complete ? now() : null]);
 
             return $arrived;
         });
 
         return redirect()->route('purchase-orders.show', $purchaseOrder)
             ->with('status', number_format($arrived).' '.str('item')->plural($arrived).' added to '.$purchaseOrder->branch->name.'.');
+    }
+
+    /** The morning job, now: drafts for what needs reordering. */
+    public function drafts(Reorder $reorder)
+    {
+        [$drafts, $noSupplier] = $reorder->draftOrders();
+
+        return redirect()->route('purchase-orders.index')->with('status', match (true) {
+            $drafts->isNotEmpty() => $drafts->count().' draft '.str('order')->plural($drafts->count()).' made. Check the amounts, then mark each as ordered.',
+            $noSupplier > 0 => 'Nothing to draft: '.$noSupplier.' '.str('product')->plural($noSupplier).' to reorder '.($noSupplier === 1 ? 'has' : 'have').' no supplier. Set one when editing the product.',
+            default => 'Nothing to draft: everything is above its reorder point or already on order.',
+        }.($drafts->isNotEmpty() && $noSupplier ? " {$noSupplier} more ".($noSupplier === 1 ? 'has' : 'have').' no supplier.' : ''));
     }
 
     /** A copy to send the supplier. */

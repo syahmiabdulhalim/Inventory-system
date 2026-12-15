@@ -8,9 +8,10 @@
 
     <div class="grid items-start gap-3 lg:grid-cols-[minmax(0,42rem)_minmax(0,1fr)]">
         <x-panel>
-            <form action="{{ $new ? route('suppliers.store') : route('suppliers.update', $supplier) }}" method="POST" class="space-y-5">
+            <form action="{{ $new ? route('suppliers.store') : route('suppliers.update', $supplier) }}" method="POST">
                 @csrf
                 @unless ($new) @method('PUT') @endunless
+                <div class="space-y-5">
                 <x-product-field name="name" label="Name" :value="$supplier->name" required maxlength="100" autocomplete="off" />
                 <div class="grid gap-5 sm:grid-cols-2">
                     <x-product-field name="contact_name" label="Contact person (optional)" :value="$supplier->contact_name" maxlength="100" autocomplete="off" />
@@ -22,11 +23,27 @@
                     <x-shop-button>{{ $new ? 'Add supplier' : 'Save changes' }}</x-shop-button>
                     <a href="{{ route('suppliers.index') }}" class="text-sm font-medium underline-offset-4 hover:underline">Cancel</a>
                 </div>
+                </div>
             </form>
         </x-panel>
 
         @unless ($new)
             <div class="space-y-3">
+                @php($score = $supplier->performance())
+                <x-panel aria-labelledby="score-heading">
+                    <h2 id="score-heading" class="font-semibold">How they deliver</h2>
+                    @if ($score['orders'] === 0)
+                        <p class="mt-2 text-steel">Shown once an order from them is finished.</p>
+                    @else
+                        <dl class="mt-3 grid grid-cols-3 gap-3 text-sm">
+                            <div><dt class="text-steel">On time</dt><dd class="mt-0.5 text-xl font-semibold {{ $score['on_time'] !== null && $score['on_time'] < 80 ? 'text-reorder' : '' }}">{{ $score['on_time'] === null ? '—' : $score['on_time'].'%' }}</dd></div>
+                            <div><dt class="text-steel">Days to arrive</dt><dd class="mt-0.5 text-xl font-semibold">{{ $score['days'] ?? '—' }}</dd></div>
+                            <div><dt class="text-steel">Closed short</dt><dd class="mt-0.5 text-xl font-semibold">{{ $score['short'] }}%</dd></div>
+                        </dl>
+                        <p class="mt-2 text-sm text-steel">From {{ $score['orders'] }} finished {{ Str::plural('order', $score['orders']) }}. On time counts orders with an expected date.</p>
+                    @endif
+                </x-panel>
+
                 <x-panel aria-labelledby="orders-heading">
                     <h2 id="orders-heading" class="font-semibold">Latest orders</h2>
                     @if ($orders->isEmpty())

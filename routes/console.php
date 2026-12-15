@@ -2,8 +2,12 @@
 
 use App\Models\Branches\Branch;
 use App\Models\Channels\ChannelConnection;
+use App\Models\User;
 use App\Notifications\Alert;
+use App\Notifications\MorningSummary;
 use App\Services\Channels\ChannelSync;
+use App\Services\Purchasing\MorningReport;
+use App\Services\Purchasing\Reorder;
 use App\Services\Shopify\ShopifyClient;
 use App\Services\Walmart\WalmartClient;
 use App\Services\Walmart\WalmartSync;
@@ -12,6 +16,7 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -100,6 +105,31 @@ Artisan::command('channels:sync', function (ChannelSync $sync) {
 })->purpose('Renew marketplace tokens, match listings and bring in orders');
 
 Schedule::command('channels:sync')->everyFifteenMinutes()->withoutOverlapping();
+
+Artisan::command('inventory:reorder', function (Reorder $reorder) {
+    if (Settings::get('reorder.auto_points')) {
+        $this->info('Reorder points changed: '.$reorder->updatePoints());
+    }
+    if (Settings::get('reorder.draft_orders')) {
+        [$drafts, $noSupplier] = $reorder->draftOrders();
+        $this->info("Draft orders made: {$drafts->count()}. Products to reorder with no supplier: {$noSupplier}.");
+    }
+})->purpose('Set reorder points from sales and make draft purchase orders (see Settings, Reordering)');
+
+// Before the shop opens, so the drafts are waiting.
+Schedule::command('inventory:reorder')->dailyAt('06:00')->timezone(config('app.shop_timezone'))->withoutOverlapping();
+
+Artisan::command('inventory:morning', function (MorningReport $report) {
+    $this->info('Orders that became late: '.$report->alertNewlyLate());
+    if (Settings::get('alerts.morning_summary')) {
+        $people = User::role(['admin', 'manager'])->get();
+        Notification::send($people, new MorningSummary($report->summary()));
+        $this->info('Summary sent to '.$people->count().' '.str('person')->plural($people->count()).'.');
+    }
+})->purpose('Alert late purchase orders and email the morning summary');
+
+// After inventory:reorder, so the summary counts this morning's drafts.
+Schedule::command('inventory:morning')->dailyAt('07:00')->timezone(config('app.shop_timezone'))->withoutOverlapping();
 
 // Read alerts older than 90 days are not needed any more.
 Schedule::call(fn () => DB::table('notifications')->whereNotNull('read_at')->where('read_at', '<', now()->subDays(90))->delete())

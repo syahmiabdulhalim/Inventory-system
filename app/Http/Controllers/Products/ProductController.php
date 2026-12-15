@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Branches\Branch;
 use App\Models\Products\Product;
 use App\Models\Purchasing\PurchaseOrderLine;
+use App\Services\Purchasing\Reorder;
 use App\Support\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -88,7 +89,14 @@ class ProductController extends Controller
             ->whereHas('purchaseOrder', fn ($order) => $order->where('branch_id', $branch->id)->whereIn('status', ['ordered', 'partial']))
             ->sum(DB::raw('quantity - received'));
 
-        return view('products.show', compact('product', 'movements', 'branch', 'otherBranches', 'onOrder'));
+        // Why the reorder point is what it is, when the morning job sets it.
+        $basis = null;
+        if (Settings::get('reorder.auto_points') && $product->reorder_auto) {
+            $reorder = app(Reorder::class);
+            $basis = ['daily' => $reorder->dailySales($branch, [$product->id])[$product->id] ?? 0, 'lead' => $reorder->leadDays($product->supplier_id)];
+        }
+
+        return view('products.show', compact('product', 'movements', 'branch', 'otherBranches', 'onOrder', 'basis'));
     }
 
     /**
@@ -109,7 +117,8 @@ class ProductController extends Controller
     {
         $validated = $request->validate($this->rules($product), $this->messages(), ['low_stock_threshold' => 'reorder point']);
 
-        $product->stockAt(Branch::currentOrFail())->update(['low_stock_threshold' => $validated['low_stock_threshold']]);
+        $product->stockAt(Branch::currentOrFail())->update(['low_stock_threshold' => $validated['low_stock_threshold']]
+            + (Settings::get('reorder.auto_points') ? ['reorder_auto' => $request->boolean('reorder_auto')] : []));
         unset($validated['low_stock_threshold']);
 
         $oldPhoto = $product->photo;

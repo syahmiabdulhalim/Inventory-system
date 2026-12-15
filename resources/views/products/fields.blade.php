@@ -21,6 +21,13 @@
         @error('supplier_id')<p class="mt-1 text-sm font-medium text-reorder">{{ $message }}</p>@enderror
     </div>
 @endif
+@if (isset($product) && App\Support\Settings::get('reorder.auto_points'))
+    <label class="flex items-start gap-3 text-sm">
+        <input type="hidden" name="reorder_auto" value="0">
+        <input type="checkbox" name="reorder_auto" value="1" @checked(old('reorder_auto', $product->reorder_auto)) class="mt-0.5 rounded border-steel text-board focus:ring-board">
+        <span><span class="font-medium">Work out the reorder point from sales</span><span class="block text-steel">Every morning, for {{ $branch->name }}. Untick to keep the number above, like for a seasonal item.</span></span>
+    </label>
+@endif
 <x-product-field name="barcode" label="Barcode (optional)" :value="$product->barcode ?? request('barcode')" hint="The number under the bars. Leave empty if you scan the SKU instead." maxlength="64" pattern="[A-Za-z0-9\-]+" inputmode="numeric" autocomplete="off" />
 <div class="grid gap-5 sm:grid-cols-2">
     <x-product-field name="price" :label="'Price ('.App\Support\Settings::currencySymbol().')'" type="number" :value="$product->price ?? null" hint="What customers pay." required min="0" :max="App\Support\Settings::maxPrice()" :step="App\Support\Settings::maxPrice() > 1000000 ? 1 : 0.01" />

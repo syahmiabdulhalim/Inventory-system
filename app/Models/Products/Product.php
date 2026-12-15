@@ -36,7 +36,7 @@ class Product extends Model
     public function scopeAtBranch(Builder $query, Branch $branch): void
     {
         $query->join('stocks', fn ($join) => $join->on('stocks.product_id', '=', 'products.id')->where('stocks.branch_id', $branch->id))
-            ->select('products.*', 'stocks.quantity', 'stocks.low_stock_threshold')
+            ->select('products.*', 'stocks.quantity', 'stocks.low_stock_threshold', 'stocks.reorder_auto')
             ->addSelect(['latest_movement_id' => StockMovement::select('id')
                 ->whereColumn('product_id', 'products.id')->where('branch_id', $branch->id)->latest('id')->limit(1)]);
     }

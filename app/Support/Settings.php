@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  */
 class Settings
 {
-    public const MODULES = ['general' => 'General', 'stock' => 'Stock', 'products' => 'Products', 'alerts' => 'Alerts', 'marketplaces' => 'Marketplaces', 'backup' => 'Backup'];
+    public const MODULES = ['general' => 'General', 'stock' => 'Stock', 'products' => 'Products', 'reorder' => 'Reordering', 'alerts' => 'Alerts', 'marketplaces' => 'Marketplaces', 'backup' => 'Backup'];
 
     /** Code => [symbol, decimals]. Prices are stored as typed; nothing is converted. */
     public const CURRENCIES = [
@@ -42,7 +42,22 @@ class Settings
             'products.label_size' => ['module' => 'products', 'type' => 'choice', 'label' => 'Default label size', 'default' => 'sheet',
                 'choices' => ['sheet' => 'A4 sheet, 24 labels', 'roll' => 'Label printer roll, 50 × 30 mm'], 'rules' => 'required|in:sheet,roll', 'hint' => ''],
 
+            'reorder.auto_points' => $bool + ['module' => 'reorder', 'label' => 'Work out reorder points from sales', 'default' => false,
+                'hint' => 'Every morning: sold per day × (days the supplier takes + safety days). Products under the history length, with no sales, or set to manual keep their number.'],
+            'reorder.draft_orders' => $bool + ['module' => 'reorder', 'label' => 'Make draft purchase orders every morning', 'default' => false,
+                'hint' => 'One per supplier for what needs reordering and is not on order yet. Nothing is sent: you check and mark them as ordered.'],
+            'reorder.history_days' => ['module' => 'reorder', 'type' => 'int', 'label' => 'Sales history to use (days)', 'default' => 28,
+                'rules' => 'required|integer|min:7|max:365', 'hint' => 'Longer is steadier; shorter follows changes faster.'],
+            'reorder.lead_days' => ['module' => 'reorder', 'type' => 'int', 'label' => 'Days a supplier takes, until known (days)', 'default' => 7,
+                'rules' => 'required|integer|min:1|max:180', 'hint' => 'Once a supplier has delivered orders here, their real average is used.'],
+            'reorder.safety_days' => ['module' => 'reorder', 'type' => 'int', 'label' => 'Safety stock (days of sales)', 'default' => 3,
+                'rules' => 'required|integer|min:0|max:90', 'hint' => 'Extra for busy days and late deliveries.'],
+            'reorder.cover_days' => ['module' => 'reorder', 'type' => 'int', 'label' => 'Each order should last (days)', 'default' => 14,
+                'rules' => 'required|integer|min:1|max:180', 'hint' => 'Bigger means fewer, larger orders.'],
+
             'alerts.email_low_stock' => $bool + ['module' => 'alerts', 'label' => 'Email low-stock and out-of-stock alerts', 'default' => true, 'hint' => 'The bell always shows them.'],
+            'alerts.morning_summary' => $bool + ['module' => 'alerts', 'label' => 'Email a morning summary', 'default' => true,
+                'hint' => 'At 7 am to admins and managers: yesterday\'s sales, what needs reordering, draft orders and late deliveries.'],
             'alerts.notify_branch_staff' => $bool + ['module' => 'alerts', 'label' => 'Alert staff at the branch too', 'default' => true, 'hint' => 'Admins and managers always get them.'],
 
             'services.shopee.partner_id' => $key('Shopee partner ID', 'From the Shopee Open Platform app.'),

@@ -57,6 +57,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/purchase-orders/{purchase_order}/pdf', [PurchaseOrderController::class, 'pdf'])->name('purchase-orders.pdf');
     });
     Route::middleware(RoleMiddleware::using('admin|manager'))->group(function () {
+        Route::post('/purchase-orders/drafts', [PurchaseOrderController::class, 'drafts'])->name('purchase-orders.drafts');
         Route::post('/purchase-orders/{purchase_order}/status', [PurchaseOrderController::class, 'status'])->name('purchase-orders.status');
         Route::resource('suppliers', SupplierController::class)->except('show');
     });

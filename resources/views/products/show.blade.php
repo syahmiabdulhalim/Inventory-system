@@ -18,6 +18,9 @@
                     <div class="flex items-baseline justify-between gap-4 tabular-nums">
                         <p class="text-3xl font-semibold {{ $product->isLowStock() ? 'text-reorder' : '' }}">{{ number_format($product->quantity) }} <span class="text-base font-normal text-ink">in stock at {{ $branch->name }}</span></p>
                         <p class="text-right text-sm text-steel">Reorder at {{ number_format($product->low_stock_threshold) }}
+                            @if ($basis)
+                                <span class="block">{{ $basis['daily'] > 0 ? 'From sales: '.rtrim(rtrim(number_format($basis['daily'], 1), '0'), '.').' a day, '.rtrim(rtrim(number_format($basis['lead'], 1), '0'), '.').' days to arrive' : 'Set from sales once it sells' }}</span>
+                            @endif
                             @if ($onOrder)<span class="block font-medium text-ink">{{ number_format($onOrder) }} on order</span>@endif
                         </p>
                     </div>

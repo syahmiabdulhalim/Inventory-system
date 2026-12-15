@@ -17,7 +17,7 @@ class SupplierController extends Controller
 
         return view('suppliers.index', [
             'search' => $search,
-            'suppliers' => Supplier::withCount(['products' => fn ($query) => $query->withoutTrashed(), 'purchaseOrders as open_orders_count' => fn ($query) => $query->whereIn('status', $open)])
+            'suppliers' => Supplier::with('finishedOrders:id,supplier_id,status,ordered_at,received_at,expected_on')->withCount(['products' => fn ($query) => $query->withoutTrashed(), 'purchaseOrders as open_orders_count' => fn ($query) => $query->whereIn('status', $open)])
                 ->when($search !== '', fn ($query) => $query->whereAny(['name', 'contact_name', 'phone', 'email'], 'like', "%{$search}%"))
                 ->orderBy('name')->paginate(20)->withQueryString(),
         ]);
@@ -38,7 +38,7 @@ class SupplierController extends Controller
     public function edit(Supplier $supplier)
     {
         return view('suppliers.form', [
-            'supplier' => $supplier,
+            'supplier' => $supplier->load('finishedOrders'),
             'orders' => $supplier->purchaseOrders()->with('branch', 'lines')->latest('id')->limit(10)->get(),
         ]);
     }
