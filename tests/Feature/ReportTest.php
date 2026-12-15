@@ -111,6 +111,19 @@ class ReportTest extends TestCase
         $this->assertStringContainsString("\"'=HYPERLINK(\"\"http://evil\"\")\",PEN-1,5,12.50,0,1,10,0,0,0,-16,77", $csv);
     }
 
+    public function test_pdf_is_a_real_pdf_for_the_chosen_branch(): void
+    {
+        $response = $this->actingAs($this->admin)->get(route('reports.pdf', ['branch' => 'all']))->assertOk();
+
+        $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('stock-report-all-branches-2026-12-01-month.pdf', $response->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+
+        $staff = User::factory()->create(['branch_id' => $this->north->id])->assignRole('staff');
+        $this->actingAs($staff)->get(route('reports.pdf', ['branch' => 'all']))
+            ->assertHeader('Content-Disposition', 'attachment; filename=stock-report-north-2026-12-01-month.pdf');
+    }
+
     public function test_bad_input_is_refused_and_next_stops_at_today(): void
     {
         $this->actingAs($this->admin)->get(route('reports.index', ['period' => 'decade']))->assertSessionHasErrors('period');

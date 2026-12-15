@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Branches\Branch;
 use App\Models\Stock\Stock;
 use App\Models\Stock\StockMovement;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -20,11 +21,19 @@ class ReportController extends Controller
         return view('reports.index', $this->report($request));
     }
 
+    /** The whole report as an A4 PDF. */
+    public function pdf(Request $request)
+    {
+        $report = $this->report($request);
+
+        return Pdf::loadView('reports.pdf', $report)->setPaper('a4')->setOption('isFontSubsettingEnabled', true)->download($this->fileName($report, 'pdf'));
+    }
+
     /** The product table as a CSV file. */
     public function export(Request $request)
     {
         $report = $this->report($request);
-        $name = 'stock-report-'.str($report['branchLabel'])->slug().'-'.$report['start']->format('Y-m-d').'-'.$report['period'].'.csv';
+        $name = $this->fileName($report, 'csv');
 
         return response()->streamDownload(function () use ($report) {
             $out = fopen('php://output', 'w');
@@ -141,6 +150,11 @@ class ReportController extends Controller
 
             return ['label' => $at->format($label), 'long' => $at->format($unit === 'hours' ? 'g a, j M' : ($unit === 'months' ? 'F Y' : 'D j M Y')), 'sold' => (int) ($sold[$at->format($key)] ?? 0)];
         });
+    }
+
+    private function fileName(array $report, string $extension): string
+    {
+        return 'stock-report-'.str($report['branchLabel'])->slug().'-'.$report['start']->format('Y-m-d').'-'.$report['period'].'.'.$extension;
     }
 
     /** Stops spreadsheet apps running a product name like "=HYPERLINK(...)" as a formula. */

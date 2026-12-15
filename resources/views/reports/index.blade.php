@@ -20,9 +20,11 @@
 
 <x-shop-layout title="Reports">
     <x-slot:actions>
-        <x-shop-button :href="route('reports.export', ['period' => $period, 'date' => $date->format('Y-m-d'), 'branch' => $branchChoice])">
-            <x-icon name="download" class="!h-4 !w-4" />Download CSV
-        </x-shop-button>
+        @foreach (['reports.pdf' => 'Download PDF', 'reports.export' => 'Download CSV'] as $route => $label)
+            <x-shop-button :href="route($route, ['period' => $period, 'date' => $date->format('Y-m-d'), 'branch' => $branchChoice])">
+                <x-icon name="download" class="!h-4 !w-4" />{{ $label }}
+            </x-shop-button>
+        @endforeach
     </x-slot:actions>
 
     <x-panel aria-label="Report settings">
