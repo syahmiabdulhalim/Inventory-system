@@ -3,6 +3,7 @@
 namespace App\Models\Products;
 
 use App\Models\Branches\Branch;
+use App\Models\Purchasing\Supplier;
 use App\Models\Stock\Stock;
 use App\Models\Stock\StockMovement;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,7 +17,7 @@ class Product extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['name', 'description', 'sku', 'barcode', 'price', 'cost_price', 'photo'];
+    protected $fillable = ['name', 'description', 'sku', 'barcode', 'price', 'cost_price', 'photo', 'supplier_id'];
 
     protected static function booted(): void
     {
@@ -44,6 +45,11 @@ class Product extends Model
     public function isLowStock(): bool
     {
         return $this->quantity <= $this->low_stock_threshold;
+    }
+
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class)->withTrashed();
     }
 
     public function stocks(): HasMany

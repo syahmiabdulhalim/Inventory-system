@@ -17,7 +17,9 @@
                 <div class="mt-auto w-full pt-5">
                     <div class="flex items-baseline justify-between gap-4 tabular-nums">
                         <p class="text-3xl font-semibold {{ $product->isLowStock() ? 'text-reorder' : '' }}">{{ number_format($product->quantity) }} <span class="text-base font-normal text-ink">in stock at {{ $branch->name }}</span></p>
-                        <p class="text-sm text-steel">Reorder at {{ number_format($product->low_stock_threshold) }}</p>
+                        <p class="text-right text-sm text-steel">Reorder at {{ number_format($product->low_stock_threshold) }}
+                            @if ($onOrder)<span class="block font-medium text-ink">{{ number_format($onOrder) }} on order</span>@endif
+                        </p>
                     </div>
                     <x-stock-bar :product="$product" class="mb-1 mt-3" />
                 </div>

@@ -9,6 +9,12 @@ Alpine.start();
 // One click, one save: a second click while the page is sending would record the change twice.
 document.addEventListener('submit', (event) => {
     if (event.defaultPrevented) return; // e.g. the user said no to a confirm() box
+    // A disabled button is left out of what the form sends, so keep the clicked one's value (like "Save and mark as ordered").
+    const { submitter } = event;
+    if (submitter?.name) {
+        const kept = Object.assign(document.createElement('input'), { type: 'hidden', name: submitter.name, value: submitter.value });
+        event.target.append(kept);
+    }
     event.target.querySelectorAll('button[type="submit"], button:not([type])').forEach((button) => {
         button.disabled = true;
     });

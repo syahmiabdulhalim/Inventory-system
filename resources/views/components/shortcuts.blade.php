@@ -10,6 +10,8 @@
         ['products.create', [], 'plus', 'Add product', 'New item with its SKU and price', $managerUp],
         ['products.index', ['reorder' => 1], 'alert', 'To reorder', $reorderCount ? number_format($reorderCount).' at or below reorder point' : 'Nothing to reorder', true],
         ['reports.index', [], 'chart', 'Reports', 'Sales, profit and stock moves', true],
+        ['purchase-orders.index', [], 'truck', 'Purchase orders', 'Order from suppliers and receive deliveries', $user->hasAnyRole(['admin', 'manager', 'staff'])],
+        ['suppliers.index', [], 'user', 'Suppliers', 'Who you buy from', $managerUp],
         ['channels.index', [], 'cart', 'Marketplaces', 'Shopee, Lazada and TikTok Shop', $managerUp],
         ['walmart.index', [], 'globe', 'Walmart', 'Walmart stock and orders', $managerUp],
         ['branches.index', [], 'store', 'Branches and people', 'Branches, roles and new staff', $admin],
@@ -19,7 +21,7 @@
 
 <nav aria-labelledby="shortcuts-heading">
     <h2 id="shortcuts-heading" class="sr-only">Shortcuts</h2>
-    <ul class="grid grid-cols-2 gap-2 text-sm sm:gap-3 sm:text-base lg:grid-cols-4">
+    <ul class="grid grid-cols-2 gap-2 text-sm sm:gap-3 sm:text-base lg:grid-cols-4 2xl:grid-cols-5">
         @foreach ($shortcuts as [$route, $query, $icon, $label, $hint])
             @php($warn = $icon === 'alert' && $reorderCount > 0)
             <li>

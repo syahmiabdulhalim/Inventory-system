@@ -6,6 +6,8 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Products\ProductController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Purchasing\PurchaseOrderController;
+use App\Http\Controllers\Purchasing\SupplierController;
 use App\Http\Controllers\Reports\ReportController;
 use App\Http\Controllers\Settings\SettingsController;
 use App\Http\Controllers\Settings\StockReasonController;
@@ -44,6 +46,19 @@ Route::middleware('auth')->group(function () {
     Route::post('/products/{product}/transfers', [StockMovementController::class, 'transfer'])
         ->middleware(RoleMiddleware::using('admin|manager|staff'))
         ->name('products.transfers.store');
+
+    // Buying: staff see and receive their branch's orders; admins and managers make them.
+    Route::resource('purchase-orders', PurchaseOrderController::class)->except('destroy')
+        ->middlewareFor(['index', 'show'], RoleMiddleware::using('admin|manager|staff'))
+        ->middlewareFor(['create', 'store', 'edit', 'update'], RoleMiddleware::using('admin|manager'));
+    Route::middleware(RoleMiddleware::using('admin|manager|staff'))->group(function () {
+        Route::post('/purchase-orders/{purchase_order}/receive', [PurchaseOrderController::class, 'receive'])->name('purchase-orders.receive');
+        Route::get('/purchase-orders/{purchase_order}/pdf', [PurchaseOrderController::class, 'pdf'])->name('purchase-orders.pdf');
+    });
+    Route::middleware(RoleMiddleware::using('admin|manager'))->group(function () {
+        Route::post('/purchase-orders/{purchase_order}/status', [PurchaseOrderController::class, 'status'])->name('purchase-orders.status');
+        Route::resource('suppliers', SupplierController::class)->except('show');
+    });
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');

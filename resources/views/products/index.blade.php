@@ -12,7 +12,11 @@
 
     <x-panel aria-labelledby="list-heading">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="list-heading" class="font-semibold">{{ number_format($products->total()) }} {{ Str::plural('product', $products->total()) }}{{ $reorderOnly ? ' to reorder' : '' }}</h2>
+            <h2 id="list-heading" class="flex flex-wrap items-center gap-3 font-semibold">{{ number_format($products->total()) }} {{ Str::plural('product', $products->total()) }}{{ $reorderOnly ? ' to reorder' : '' }}
+                @if ($reorderOnly && $canEdit && $products->total())
+                    <a href="{{ route('purchase-orders.create', ['reorder' => 1]) }}" class="inline-flex items-center gap-1.5 rounded-lg border border-board px-2.5 py-1 text-sm font-medium text-board hover:bg-board hover:text-white"><x-icon name="truck" class="!h-4 !w-4" />Order these</a>
+                @endif
+            </h2>
             <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
                 <form action="{{ route('products.index') }}" method="GET" role="search" class="relative w-full sm:w-72" data-scan-form>
                     @if ($reorderOnly)<input type="hidden" name="reorder" value="1">@endif

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Products;
 use App\Http\Controllers\Controller;
 use App\Models\Branches\Branch;
 use App\Models\Products\Product;
+use App\Models\Purchasing\PurchaseOrderLine;
 use App\Support\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -82,8 +83,12 @@ class ProductController extends Controller
         $movements = $product->movements()->where('branch_id', $branch->id)
             ->with('user', 'transferBranch')->latest('id')->paginate(20);
         $otherBranches = Branch::whereKeyNot($branch->id)->orderBy('name')->get();
+        // Still to arrive at this branch on open purchase orders.
+        $onOrder = (int) PurchaseOrderLine::where('product_id', $product->id)
+            ->whereHas('purchaseOrder', fn ($order) => $order->where('branch_id', $branch->id)->whereIn('status', ['ordered', 'partial']))
+            ->sum(DB::raw('quantity - received'));
 
-        return view('products.show', compact('product', 'movements', 'branch', 'otherBranches'));
+        return view('products.show', compact('product', 'movements', 'branch', 'otherBranches', 'onOrder'));
     }
 
     /**
@@ -198,6 +203,7 @@ class ProductController extends Controller
             'low_stock_threshold' => 'required|integer|min:0|max:1000000',
             'price' => 'required|numeric|decimal:0,'.$decimals.'|min:0|max:'.Settings::maxPrice(),
             'cost_price' => 'nullable|numeric|decimal:0,'.$decimals.'|min:0|max:'.Settings::maxPrice(),
+            'supplier_id' => ['nullable', 'integer', Rule::exists('suppliers', 'id')->whereNull('deleted_at')],
             'barcode' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9-]+$/', function ($attribute, $value, $fail) use ($product) {
                 if (! self::validCheckDigit($value)) {
                     return $fail('This barcode\'s last digit does not match the others. Check for a typo, or scan it instead.');

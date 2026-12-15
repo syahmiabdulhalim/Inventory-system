@@ -7,6 +7,20 @@
     @endempty
     <x-product-field name="low_stock_threshold" label="Reorder point" type="number" :value="$product->low_stock_threshold ?? App\Support\Settings::get('products.default_reorder_point')" :hint="isset($product) ? 'For '.$branch->name.' only. Stock at or below this number is marked for reorder.' : 'Starts the same at every branch. Change it for one branch by editing the product there.'" required min="0" max="1000000" />
 </div>
+@php($suppliers = App\Models\Purchasing\Supplier::orderBy('name')->get(['id', 'name']))
+@if ($suppliers->isNotEmpty())
+    <div>
+        <label for="supplier_id" class="text-sm font-medium">Supplier (optional)</label>
+        <select id="supplier_id" name="supplier_id" aria-describedby="supplier_id-hint" class="mt-1 block w-full rounded-lg border-steel bg-white text-sm focus:border-board focus:ring-board">
+            <option value="">None</option>
+            @foreach ($suppliers as $supplier)
+                <option value="{{ $supplier->id }}" @selected((string) old('supplier_id', $product->supplier_id ?? '') === (string) $supplier->id)>{{ $supplier->name }}</option>
+            @endforeach
+        </select>
+        <p id="supplier_id-hint" class="mt-1 text-sm text-steel">Who you usually buy it from. Reorders to them start with it.</p>
+        @error('supplier_id')<p class="mt-1 text-sm font-medium text-reorder">{{ $message }}</p>@enderror
+    </div>
+@endif
 <x-product-field name="barcode" label="Barcode (optional)" :value="$product->barcode ?? request('barcode')" hint="The number under the bars. Leave empty if you scan the SKU instead." maxlength="64" pattern="[A-Za-z0-9\-]+" inputmode="numeric" autocomplete="off" />
 <div class="grid gap-5 sm:grid-cols-2">
     <x-product-field name="price" :label="'Price ('.App\Support\Settings::currencySymbol().')'" type="number" :value="$product->price ?? null" hint="What customers pay." required min="0" :max="App\Support\Settings::maxPrice()" :step="App\Support\Settings::maxPrice() > 1000000 ? 1 : 0.01" />
