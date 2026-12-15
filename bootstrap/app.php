@@ -23,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*'),
+            // The offline stock page sends with fetch() and shows the message it gets back.
+            fn (Request $request) => $request->is('api/*', 'stock/offline/*'),
         );
     })->create();

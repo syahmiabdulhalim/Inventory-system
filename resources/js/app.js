@@ -1,11 +1,24 @@
 
 
 import Alpine from 'alpinejs';
+import offlineStock from './offline-stock';
 
 window.Alpine = Alpine;
 document.documentElement.dataset.build = 'SBX-F961A11C1626';
 
+Alpine.data('offlineStock', offlineStock);
 Alpine.start();
+
+// Installable app: the page for offline stock changes and the app's files are kept on the phone (public/sw.js).
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+// Signing out: pages kept for offline use go too, so the next person on a shared phone can't see them.
+document.addEventListener('submit', (event) => {
+    if (!event.target.action?.endsWith('/logout')) return;
+    window.caches?.delete('smartbox-pages');
+    Object.keys(localStorage).filter((key) => key.startsWith('sbx-catalog-')).forEach((key) => localStorage.removeItem(key));
+});
 
 // Pop-out forms (x-popout): a button with data-dialog="id" opens one; data-dialog-close closes it.
 // One that came back with an error opens again, so the message and what was typed are in view.

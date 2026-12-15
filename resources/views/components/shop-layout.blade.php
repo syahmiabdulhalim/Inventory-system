@@ -4,7 +4,7 @@
     $user = auth()->user();
     // The nav bar, in groups: [route => [label, icon, permission]]. Each person only sees what their user type can open.
     $sections = collect([
-        'Inventory' => ['dashboard' => ['Dashboard', 'home', null], 'products.index' => ['Products', 'box', 'products.view'], 'stock-takes.index' => ['Stock take', 'clipboard', 'stock_takes.view'], 'reports.index' => ['Reports', 'chart', 'reports.view']],
+        'Inventory' => ['dashboard' => ['Dashboard', 'home', null], 'products.index' => ['Products', 'box', 'products.view'], 'stock-takes.index' => ['Stock take', 'clipboard', 'stock_takes.view'], 'stock.offline' => ['Offline changes', 'download', 'stock.manage'], 'reports.index' => ['Reports', 'chart', 'reports.view']],
         'Purchasing' => ['purchase-orders.index' => ['Purchase orders', 'truck', 'purchase_orders.view'], 'suppliers.index' => ['Suppliers', 'user', 'suppliers.view']],
         'Sales channels' => ['channels.index' => ['Marketplaces', 'cart', 'channels.view'], 'walmart.index' => ['Walmart', 'globe', 'channels.view']],
         'Admin' => ['branches.index' => ['Branches', 'store', 'branches.view'], 'settings.show' => ['Settings', 'gear', 'settings.manage']],
@@ -40,6 +40,9 @@
     <meta name="generator" content="SmartBox SBX-F961A11C1626">
     <title>{{ $title }} | SmartBox</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#117A3B">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=geist:400,500,600,700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])

@@ -16,6 +16,7 @@ use App\Http\Controllers\Settings\RoleController;
 use App\Http\Controllers\Settings\SettingsController;
 use App\Http\Controllers\Settings\StockReasonController;
 use App\Http\Controllers\Shopify\ShopifyWebhookController;
+use App\Http\Controllers\Stock\OfflineStockController;
 use App\Http\Controllers\Stock\StockMovementController;
 use App\Http\Controllers\Stock\StockTakeController;
 use App\Http\Controllers\Users\UserController;
@@ -73,6 +74,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/products/{product}/movements', [StockMovementController::class, 'store'])->name('products.movements.store');
         Route::post('/products/{product}/transfers', [StockMovementController::class, 'transfer'])->name('products.transfers.store');
         Route::post('/stock/moves', [StockMovementController::class, 'move'])->name('stock.moves.store');
+        Route::get('/stock/offline', [OfflineStockController::class, 'show'])->name('stock.offline');
+        Route::get('/stock/offline/catalog', [OfflineStockController::class, 'catalog'])->name('stock.offline.catalog');
+        Route::post('/stock/offline/sync', [OfflineStockController::class, 'sync'])->middleware('throttle:240,1')->name('stock.offline.sync');
         // Receiving changes stock, so it needs stock changes as well as seeing the order.
         Route::post('/purchase-orders/{purchase_order}/receive', [PurchaseOrderController::class, 'receive'])->middleware('can:purchase_orders.view')->name('purchase-orders.receive');
     });

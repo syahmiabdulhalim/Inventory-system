@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#117A3B">
+    <title>No internet | SmartBox</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <style>
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #F4F5F4; color: #1A1D1B; font: 16px/1.5 system-ui, sans-serif; }
+        main { max-width: 26rem; margin: 1.5rem; padding: 1.5rem; background: #fff; border-radius: 1rem; box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+        h1 { margin: .75rem 0 .25rem; font-size: 1.25rem; }
+        p { margin: .5rem 0; color: #4B5563; }
+        a, button { display: inline-block; margin: .75rem .5rem 0 0; padding: .6rem 1rem; border-radius: .5rem; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+        a { background: #117A3B; color: #fff; }
+        button { border: 1px solid #6B7280; background: #fff; color: #1A1D1B; }
+        a:focus-visible, button:focus-visible { outline: 2px solid #117A3B; outline-offset: 2px; }
+    </style>
+</head>
+<body>
+    <main>
+        <img src="/favicon.svg" alt="" width="48" height="48">
+        <h1>No internet</h1>
+        <p>This page needs the internet. You can still save stock changes on this phone; they are sent when the internet is back.</p>
+        <a href="/stock/offline">Stock change offline</a>
+        <button type="button" onclick="location.reload()">Try again</button>
+    </main>
+</body>
+</html>
