@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Channels\ChannelListing;
 use App\Models\Stock\Stock;
+use App\Notifications\Alert;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -37,6 +38,10 @@ class PushStockToChannel implements ShouldQueue
 
     public function failed(\Throwable $e): void
     {
-        ChannelListing::whereKey($this->listingId)->update(['error' => str($e->getMessage())->limit(250)->toString()]);
+        $listing = ChannelListing::with('product', 'connection')->find($this->listingId);
+        if ($listing && $listing->error === null) {
+            Alert::toRoles(['admin', 'manager'], "Stock not sent to {$listing->connection->label()}", "{$listing->product->name}: {$e->getMessage()}", route('channels.index'), 'critical');
+        }
+        $listing?->update(['error' => str($e->getMessage())->limit(250)->toString()]);
     }
 }

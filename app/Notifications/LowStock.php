@@ -3,12 +3,13 @@
 namespace App\Notifications;
 
 use App\Models\Stock\Stock;
+use App\Support\Settings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** Emailed to admins and managers when a product reaches its reorder point at a branch. */
+/** Sent to admins, managers and that branch's staff when a product reaches its reorder point: bell and email. */
 class LowStock extends Notification implements ShouldQueue
 {
     use Queueable;
@@ -20,7 +21,20 @@ class LowStock extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return Settings::get('alerts.email_low_stock') ? ['database', 'mail'] : ['database'];
+    }
+
+    public function toArray(object $notifiable): array
+    {
+        $stock = $this->stock->fresh(['product', 'branch']);
+        $out = $stock->quantity === 0;
+
+        return [
+            'title' => ($out ? 'Out of stock: ' : 'Reorder: ').$stock->product->name,
+            'body' => ($out ? 'None left' : "Down to {$stock->quantity}")." at {$stock->branch->name}. The reorder point is {$stock->low_stock_threshold}.",
+            'url' => route('products.show', $stock->product),
+            'level' => $out ? 'critical' : 'warning',
+        ];
     }
 
     public function toMail(object $notifiable): MailMessage

@@ -66,3 +66,45 @@ if (cameraButton && 'BarcodeDetector' in window && navigator.mediaDevices?.getUs
         }
     });
 }
+
+// The bell checks for new alerts once a minute; a new one pops up briefly in the corner.
+const bell = document.querySelector('[data-bell]');
+const toastArea = document.querySelector('[data-toast]');
+if (bell && toastArea) {
+    let known = Number(bell.dataset.count);
+    const badge = bell.querySelector('[data-bell-badge]');
+    const label = bell.querySelector('[data-bell-label]');
+    const tones = { critical: 'border-reorder', warning: 'border-warn', info: 'border-board' };
+
+    const showToast = (alert) => {
+        const link = document.createElement('a');
+        link.href = `${bell.dataset.openUrl}/${encodeURIComponent(alert.id)}`;
+        link.className = `pointer-events-auto block rounded-2xl border-l-4 bg-white p-4 text-sm shadow-lg ring-1 ring-rule ${tones[alert.level] ?? tones.warning}`;
+        const title = document.createElement('strong');
+        title.className = 'block';
+        title.textContent = alert.title; // text only: alerts never become HTML
+        const body = document.createElement('span');
+        body.className = 'block text-steel';
+        body.textContent = alert.body;
+        link.append(title, body);
+        toastArea.replaceChildren(link);
+        setTimeout(() => link.remove(), 8000);
+    };
+
+    const check = async () => {
+        if (document.hidden) return;
+        try {
+            const response = await fetch(bell.dataset.unreadUrl, { headers: { Accept: 'application/json' } });
+            if (!response.ok) return;
+            const { count, latest } = await response.json();
+            if (count > known && latest) showToast(latest);
+            known = count;
+            badge.textContent = count > 99 ? '99+' : count;
+            badge.classList.toggle('hidden', count === 0);
+            label.textContent = `Alerts, ${count} unread`;
+        } catch {
+            // Offline for a moment; try again next minute.
+        }
+    };
+    setInterval(check, 60000);
+}

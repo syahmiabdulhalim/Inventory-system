@@ -141,7 +141,7 @@ class WalmartTest extends TestCase
 
         Notification::assertSentToTimes($this->admin, LowStock::class, 1);
         Notification::assertSentToTimes($manager, LowStock::class, 1);
-        Notification::assertNothingSentTo($staff);
+        Notification::assertSentToTimes($staff, LowStock::class, 1); // staff at this branch
         $mail = (new LowStock($this->pen->stockAt(Branch::sole())))->toMail($this->admin);
         $this->assertSame('Reorder: Pen at Main branch', $mail->subject);
     }

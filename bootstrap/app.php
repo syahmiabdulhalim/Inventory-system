@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Shopify signs its webhooks instead of sending a CSRF token.
         $middleware->validateCsrfTokens(except: ['shopify/webhooks']);
+        // Set by the browser to remember a collapsed nav bar; only ever "0" or "1".
+        $middleware->encryptCookies(except: ['nav_mini']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

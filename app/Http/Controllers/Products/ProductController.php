@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Products;
 use App\Http\Controllers\Controller;
 use App\Models\Branches\Branch;
 use App\Models\Products\Product;
+use App\Support\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -54,7 +55,7 @@ class ProductController extends Controller
     {
         $validated = $request->validate(
             $this->rules() + ['quantity' => 'required|integer|min:0|max:1000000'],
-            self::MESSAGES,
+            $this->messages(),
             ['low_stock_threshold' => 'reorder point', 'quantity' => 'opening stock'],
         );
 
@@ -101,7 +102,7 @@ class ProductController extends Controller
      */
     public function update(Request $request, Product $product)
     {
-        $validated = $request->validate($this->rules($product), self::MESSAGES, ['low_stock_threshold' => 'reorder point']);
+        $validated = $request->validate($this->rules($product), $this->messages(), ['low_stock_threshold' => 'reorder point']);
 
         $product->stockAt(Branch::currentOrFail())->update(['low_stock_threshold' => $validated['low_stock_threshold']]);
         unset($validated['low_stock_threshold']);
@@ -145,12 +146,23 @@ class ProductController extends Controller
 
     private const MESSAGES = [
         'sku.regex' => 'Use letters, numbers, dots, dashes or underscores only, with no spaces.',
-        'price.decimal' => 'Use at most 2 decimal places, like 12.50.',
-        'price.max' => 'The price can be at most RM999,999.99. Check for an extra digit.',
-        'cost_price.decimal' => 'Use at most 2 decimal places, like 8.40.',
-        'cost_price.max' => 'The cost can be at most RM999,999.99. Check for an extra digit.',
         'barcode.regex' => 'Use letters, numbers or dashes only, with no spaces.',
     ];
+
+    /** Limits that depend on the shop's currency (Settings, General). */
+    private function messages(): array
+    {
+        $max = Settings::money(Settings::maxPrice());
+        $decimals = Settings::decimals();
+        $places = fn (string $example) => $decimals === 0 ? 'Use whole numbers only, with no decimal places.' : "Use at most 2 decimal places, like {$example}.";
+
+        return self::MESSAGES + [
+            'price.decimal' => $places('12.50'),
+            'cost_price.decimal' => $places('8.40'),
+            'price.max' => "The price can be at most {$max}. Check for an extra digit.",
+            'cost_price.max' => "The cost can be at most {$max}. Check for an extra digit.",
+        ];
+    }
 
     /** EAN-8, UPC-A, EAN-13 and GTIN-14 end in a check digit; a wrong one means a typo. */
     public static function validCheckDigit(string $code): bool
@@ -170,6 +182,8 @@ class ProductController extends Controller
     /** Limits match the database columns, so a typo is refused instead of saved wrong. */
     private function rules(?Product $product = null): array
     {
+        $decimals = Settings::decimals();
+
         return [
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:2000',
@@ -182,8 +196,8 @@ class ProductController extends Controller
                 }
             }],
             'low_stock_threshold' => 'required|integer|min:0|max:1000000',
-            'price' => 'required|numeric|decimal:0,2|min:0|max:999999.99',
-            'cost_price' => 'nullable|numeric|decimal:0,2|min:0|max:999999.99',
+            'price' => 'required|numeric|decimal:0,'.$decimals.'|min:0|max:'.Settings::maxPrice(),
+            'cost_price' => 'nullable|numeric|decimal:0,'.$decimals.'|min:0|max:'.Settings::maxPrice(),
             'barcode' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9-]+$/', function ($attribute, $value, $fail) use ($product) {
                 if (! self::validCheckDigit($value)) {
                     return $fail('This barcode\'s last digit does not match the others. Check for a typo, or scan it instead.');

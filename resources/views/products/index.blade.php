@@ -49,7 +49,7 @@
                         <td class="py-2 pr-4"><x-stock-status :product="$product" /></td>
                         <td class="py-2 pl-4 text-right font-semibold {{ $product->isLowStock() ? 'text-reorder' : '' }}">{{ number_format($product->quantity) }}</td>
                         <td class="py-2 pl-4 text-right text-steel">{{ number_format($product->low_stock_threshold) }}</td>
-                        <td class="py-2 pl-4 text-right">RM{{ number_format($product->price, 2) }}</td>
+                        <td class="py-2 pl-4 text-right">{{ App\Support\Settings::money($product->price) }}</td>
                         <td class="py-2 pl-4 text-steel">
                             @if ($latest)
                                 <span class="text-ink">{{ $latest->label() }}</span>, {{ $latest->created_at->diffForHumans() }}

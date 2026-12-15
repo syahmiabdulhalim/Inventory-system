@@ -1,3 +1,6 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Alpine panels stay hidden until Alpine starts. */
+[x-cloak] { display: none !important; }

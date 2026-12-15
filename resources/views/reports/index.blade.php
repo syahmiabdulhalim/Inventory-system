@@ -57,12 +57,12 @@
         <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 xl:grid-cols-4">
             @foreach ([
                 ['Units sold', $num($totals['sold']), 'Recorded as sold'],
-                ['Sales value', 'RM'.number_format($totals['sales'], 2), 'At the price when sold'],
+                ['Sales value', App\Support\Settings::money($totals['sales']), 'At the price when sold'],
                 ['Received', $num($totals['received']), 'Deliveries and opening stock'],
                 ['Damaged or lost', $num($totals['damaged']), 'Taken off the shelf'],
                 ...($showCost ? [
-                    ['Profit', 'RM'.number_format($totals['profit'], 2), $totals['no_cost'] ? $num($totals['no_cost']).' sold without a cost price are left out' : 'Sales value minus cost when sold'],
-                    ['Stock value now', 'RM'.number_format($stockValue, 2), 'Stock on hand at cost price'],
+                    ['Profit', App\Support\Settings::money($totals['profit']), $totals['no_cost'] ? $num($totals['no_cost']).' sold without a cost price are left out' : 'Sales value minus cost when sold'],
+                    ['Stock value now', App\Support\Settings::money($stockValue), 'Stock on hand at cost price'],
                 ] : []),
             ] as [$label, $value, $note])
                 <div class="border-l-2 border-rule pl-3">
@@ -101,7 +101,7 @@
                             <tr class="border-t border-rule">
                                 <th scope="row" class="py-2 pr-4 text-left font-medium">{{ $row['branch']->name }}</th>
                                 <td class="py-2 pl-4 text-right">{{ $num($row['sold']) }}</td>
-                                <td class="py-2 pl-4 text-right">RM{{ number_format($row['sales'], 2) }}</td>
+                                <td class="py-2 pl-4 text-right">{{ App\Support\Settings::money($row['sales']) }}</td>
                                 <td class="py-2 pl-4 text-right">{{ $num($row['received']) }}</td>
                                 <td class="py-2 pl-4 text-right">{{ $num($row['damaged']) }}</td>
                                 <td class="py-2 pl-4 text-right">{{ $row['net'] > 0 ? '+' : '' }}{{ $num($row['net']) }}</td>
@@ -130,14 +130,14 @@
                     </thead>
                     <tbody>
                         @foreach ($products as $row)
-                            @php($other = $row['transferred_in'] - $row['sent'] + $row['counts'] + $row['shopify'])
+                            @php($other = $row['transferred_in'] - $row['sent'] + $row['counts'] + $row['shopify'] + $row['custom'])
                             <tr class="border-t border-rule">
                                 <th scope="row" class="py-2 pr-4 text-left font-medium">
                                     {{ $row['product']->name }}{{ $row['product']->trashed() ? ' (deleted)' : '' }}
                                     <span class="block text-xs font-normal text-steel">{{ $row['product']->sku }}</span>
                                 </th>
                                 <td class="py-2 pl-4 text-right">{{ $num($row['sold']) }}</td>
-                                <td class="py-2 pl-4 text-right">RM{{ number_format($row['sales'], 2) }}</td>
+                                <td class="py-2 pl-4 text-right">{{ App\Support\Settings::money($row['sales']) }}</td>
                                 <td class="py-2 pl-4 text-right">{{ $num($row['received']) }}</td>
                                 <td class="py-2 pl-4 text-right">{{ $num($row['damaged']) }}</td>
                                 <td class="py-2 pl-4 text-right">{{ $other > 0 ? '+' : '' }}{{ $num($other) }}</td>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Branches\Branch;
 use App\Models\Stock\Stock;
 use App\Models\Stock\StockMovement;
+use App\Support\Settings;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -42,12 +43,12 @@ class ReportController extends Controller
             fputcsv($out, ['Period', $report['start']->format('j M Y').' to '.$report['end']->format('j M Y')]);
             fputcsv($out, []);
             $cost = $report['showCost'];
-            fputcsv($out, ['Product', 'SKU', 'Sold', 'Sales value (RM)', ...($cost ? ['Profit (RM)'] : []), 'Received', 'Damaged or lost', 'Sent to branches', 'Received from branches', 'Stock counts', 'Changed in Shopify', 'Net change', 'Stock now']);
+            fputcsv($out, ['Product', 'SKU', 'Sold', 'Sales value ('.Settings::currencySymbol().')', ...($cost ? ['Profit ('.Settings::currencySymbol().')'] : []), 'Received', 'Damaged or lost', 'Sent to branches', 'Received from branches', 'Stock counts', 'Changed in Shopify', 'Your own reasons', 'Net change', 'Stock now']);
             foreach ($report['products'] as $row) {
                 fputcsv($out, array_map(fn ($cell) => $this->safeCell($cell), [
                     $row['product']->name, $row['product']->sku, $row['sold'], number_format($row['sales'], 2, '.', ''),
                     ...($cost ? [$row['sold'] > $row['no_cost'] ? number_format($row['profit'], 2, '.', '') : ''] : []),
-                    $row['received'], $row['damaged'], $row['sent'], $row['transferred_in'], $row['counts'], $row['shopify'], $row['net'], $row['stock_now'],
+                    $row['received'], $row['damaged'], $row['sent'], $row['transferred_in'], $row['counts'], $row['shopify'], $row['custom'], $row['net'], $row['stock_now'],
                 ]));
             }
             fclose($out);
@@ -139,6 +140,7 @@ class ReportController extends Controller
             'transferred_in' => $sum(['transfer_in']),
             'counts' => $sum(['count']),
             'shopify' => $sum(['shopify']),
+            'custom' => $sum(['custom_in', 'custom_out']),
             'net' => (int) $movements->sum('change'),
         ];
     }

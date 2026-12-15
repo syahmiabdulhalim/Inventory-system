@@ -38,7 +38,7 @@
     <p class="muted">{{ $branchLabel }}, {{ $range }}</p>
 
     <table class="tiles">
-        @foreach (collect([['Units sold', $num($totals['sold'])], ['Sales value', 'RM'.number_format($totals['sales'], 2)], ['Received', $num($totals['received'])], ['Damaged or lost', $num($totals['damaged'])], ...($showCost ? [['Profit', 'RM'.number_format($totals['profit'], 2)], ['Stock value now', 'RM'.number_format($stockValue, 2)]] : [])])->chunk(4) as $row)
+        @foreach (collect([['Units sold', $num($totals['sold'])], ['Sales value', App\Support\Settings::money($totals['sales'])], ['Received', $num($totals['received'])], ['Damaged or lost', $num($totals['damaged'])], ...($showCost ? [['Profit', App\Support\Settings::money($totals['profit'])], ['Stock value now', App\Support\Settings::money($stockValue)]] : [])])->chunk(4) as $row)
             <tr>
                 @foreach ($row as [$label, $value])
                     <td><div class="muted">{{ $label }}</div><div class="value">{{ $value }}</div></td>
@@ -70,7 +70,7 @@
                 <tr>
                     <td>{{ $row['branch']->name }}</td>
                     <td class="num">{{ $num($row['sold']) }}</td>
-                    <td class="num">RM{{ number_format($row['sales'], 2) }}</td>
+                    <td class="num">{{ App\Support\Settings::money($row['sales']) }}</td>
                     <td class="num">{{ $num($row['received']) }}</td>
                     <td class="num">{{ $num($row['damaged']) }}</td>
                     <td class="num">{{ $signed($row['net']) }}</td>
@@ -86,19 +86,20 @@
         <table>
             <tr>
                 <th>Product</th><th>SKU</th><th class="num">Sold</th><th class="num">Sales value</th><th class="num">Received</th><th class="num">Damaged</th>
-                <th class="num">Transfers</th><th class="num">Counts</th><th class="num">Shopify</th><th class="num">Net</th><th class="num">Stock now</th>
+                <th class="num">Transfers</th><th class="num">Counts</th><th class="num">Shopify</th><th class="num">Own reasons</th><th class="num">Net</th><th class="num">Stock now</th>
             </tr>
             @foreach ($products as $row)
                 <tr>
                     <td>{{ $row['product']->name }}{{ $row['product']->trashed() ? ' (deleted)' : '' }}</td>
                     <td>{{ $row['product']->sku }}</td>
                     <td class="num">{{ $num($row['sold']) }}</td>
-                    <td class="num">RM{{ number_format($row['sales'], 2) }}</td>
+                    <td class="num">{{ App\Support\Settings::money($row['sales']) }}</td>
                     <td class="num">{{ $num($row['received']) }}</td>
                     <td class="num">{{ $num($row['damaged']) }}</td>
                     <td class="num">{{ $signed($row['transferred_in'] - $row['sent']) }}</td>
                     <td class="num">{{ $signed($row['counts']) }}</td>
                     <td class="num">{{ $signed($row['shopify']) }}</td>
+                    <td class="num">{{ $signed($row['custom']) }}</td>
                     <td class="num">{{ $signed($row['net']) }}</td>
                     <td class="num">{{ $num($row['stock_now']) }}</td>
                 </tr>

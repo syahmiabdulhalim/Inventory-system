@@ -17,7 +17,9 @@
 
                 @if (! $enabled)
                     <p class="mt-2 text-sm text-steel">
-                        Register an app on the {{ $label }} Open Platform, then put its keys in the server's .env file
+                        Register an app on the {{ $label }} Open Platform, then save its keys in
+                        @if ($isAdmin)<a href="{{ route('settings.show', 'marketplaces') }}" class="font-medium text-board underline underline-offset-4">Settings, Marketplaces</a>@else Settings, Marketplaces @endif
+                        or the server's .env file
                         ({{ ['shopee' => 'SHOPEE_PARTNER_ID and SHOPEE_PARTNER_KEY', 'lazada' => 'LAZADA_APP_KEY and LAZADA_APP_SECRET', 'tiktok' => 'TIKTOK_SHOP_APP_KEY, TIKTOK_SHOP_APP_SECRET and TIKTOK_SHOP_SERVICE_ID'][$channel] }}).
                         Set the app's callback URL to <code class="break-all">{{ route('channels.callback', $channel) }}</code>.
                     </p>

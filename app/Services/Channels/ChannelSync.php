@@ -5,6 +5,7 @@ namespace App\Services\Channels;
 use App\Models\Channels\ChannelConnection;
 use App\Models\Channels\ChannelOrderLine;
 use App\Models\Products\Product;
+use App\Notifications\Alert;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -66,11 +67,11 @@ class ChannelSync
     private function record(ChannelConnection $connection, ChannelOrderLine $line): bool
     {
         if (! $connection->branch) {
-            return tap(false, fn () => $line->update(['problem' => 'Choose which branch sells on '.$connection->label().'.']));
+            return tap(false, fn () => $this->problem($line, 'Choose which branch sells on '.$connection->label().'.', $connection));
         }
         $product = Product::where('sku', $line->sku)->first();
         if (! $product) {
-            return tap(false, fn () => $line->update(['problem' => "No product has the SKU {$line->sku}. Add it, or fix the SKU on {$connection->label()}."]));
+            return tap(false, fn () => $this->problem($line, "No product has the SKU {$line->sku}. Add it, or fix the SKU on {$connection->label()}.", $connection));
         }
 
         try {
@@ -78,9 +79,18 @@ class ChannelSync
         } catch (ValidationException) {
             $have = $product->stockAt($connection->branch)->quantity;
 
-            return tap(false, fn () => $line->update(['problem' => "{$connection->label()} sold {$line->quantity} but {$connection->branch->name} has {$have}. Record a stock count, then it is added."]));
+            return tap(false, fn () => $this->problem($line, "{$connection->label()} sold {$line->quantity} but {$connection->branch->name} has {$have}. Record a stock count, then it is added.", $connection));
         }
 
         return tap(true, fn () => $line->update(['stock_movement_id' => $movement->id, 'problem' => null]));
+    }
+
+    /** Notes why a line was not counted, and alerts people the first time only (it is retried every 15 minutes). */
+    private function problem(ChannelOrderLine $line, string $problem, ChannelConnection $connection): void
+    {
+        if ($line->problem === null) {
+            Alert::toRoles(['admin', 'manager'], $connection->label().' order not counted', $problem, route('channels.index'));
+        }
+        $line->update(['problem' => $problem]);
     }
 }

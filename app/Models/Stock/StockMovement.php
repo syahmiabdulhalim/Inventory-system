@@ -19,7 +19,7 @@ class StockMovement extends Model
         'count' => 'Stock count',
     ];
 
-    protected $fillable = ['product_id', 'branch_id', 'transfer_branch_id', 'user_id', 'reason', 'change', 'quantity_after', 'note', 'unit_price', 'unit_cost', 'channel'];
+    protected $fillable = ['product_id', 'branch_id', 'transfer_branch_id', 'user_id', 'reason', 'change', 'quantity_after', 'note', 'unit_price', 'unit_cost', 'channel', 'stock_reason_id'];
 
     protected $casts = ['unit_price' => 'decimal:2', 'unit_cost' => 'decimal:2'];
 
@@ -31,6 +31,11 @@ class StockMovement extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function stockReason(): BelongsTo
+    {
+        return $this->belongsTo(StockReason::class);
     }
 
     /** The branch on the other end of a transfer. */
@@ -56,6 +61,7 @@ class StockMovement extends Model
             'transfer_out' => 'Sent to '.$this->transferBranch->name,
             'transfer_in' => 'Received from '.$this->transferBranch->name,
             'shopify' => 'Changed in Shopify',
+            'custom_in', 'custom_out' => $this->stockReason->name,
             default => self::REASONS[$this->reason]
                 ?? ['opening' => 'Opening stock', 'existing' => 'Stock when history began'][$this->reason],
         };

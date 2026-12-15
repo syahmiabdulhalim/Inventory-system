@@ -2,10 +2,12 @@
 
 use App\Models\Branches\Branch;
 use App\Models\Channels\ChannelConnection;
+use App\Notifications\Alert;
 use App\Services\Channels\ChannelSync;
 use App\Services\Shopify\ShopifyClient;
 use App\Services\Walmart\WalmartClient;
 use App\Services\Walmart\WalmartSync;
+use App\Support\Settings;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +38,7 @@ Artisan::command('walmart:sync', function (WalmartSync $sync) {
 
 Schedule::command('walmart:sync')->everyFifteenMinutes()->withoutOverlapping();
 
-Artisan::command('db:backup {--keep=30 : Days of backups to keep}', function () {
+Artisan::command('db:backup {--keep= : Days of backups to keep (default: Settings, Backup)}', function () {
     $connection = config('database.default');
     if (config("database.connections.{$connection}.driver") !== 'sqlite') {
         return $this->error('db:backup only knows SQLite. Use your database host\'s backups.');
@@ -64,7 +66,7 @@ Artisan::command('db:backup {--keep=30 : Days of backups to keep}', function () 
     chmod($copy.'.gz', 0600);
 
     $old = collect(File::glob($dir.'/smartbox-*.sqlite.gz'))
-        ->filter(fn ($file) => File::lastModified($file) < now()->subDays((int) $this->option('keep'))->getTimestamp());
+        ->filter(fn ($file) => File::lastModified($file) < now()->subDays((int) ($this->option('keep') ?? Settings::get('backup.keep_days')))->getTimestamp());
     File::delete($old->all());
 
     $this->info('Saved '.$copy.'.gz ('.number_format(filesize($copy.'.gz') / 1024).' KB). Removed '.$old->count().' old backups.');
@@ -86,10 +88,19 @@ Artisan::command('channels:sync', function (ChannelSync $sync) {
             $connection->update(['last_error' => null]);
             $this->info("{$connection->label()}: recorded {$recorded} sales, {$waiting} order lines need a look.");
         } catch (Throwable $e) {
-            $connection->update(['last_error' => str($e->getMessage())->limit(250)->toString()]);
+            $error = str($e->getMessage())->limit(250)->toString();
+            // Alert once per new error, not every 15 minutes while it lasts.
+            if ($connection->last_error !== $error) {
+                Alert::toRoles(['admin'], "{$connection->label()} sync failed", $error, route('channels.index'), 'critical');
+            }
+            $connection->update(['last_error' => $error]);
             $this->error("{$connection->label()}: {$e->getMessage()}");
         }
     }
 })->purpose('Renew marketplace tokens, match listings and bring in orders');
 
 Schedule::command('channels:sync')->everyFifteenMinutes()->withoutOverlapping();
+
+// Read alerts older than 90 days are not needed any more.
+Schedule::call(fn () => DB::table('notifications')->whereNotNull('read_at')->where('read_at', '<', now()->subDays(90))->delete())
+    ->daily()->name('prune-read-alerts');

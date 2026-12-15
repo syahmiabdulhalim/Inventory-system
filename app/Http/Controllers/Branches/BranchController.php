@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Branches;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Users\UserController;
 use App\Jobs\PushStockToShopify;
 use App\Models\Branches\Branch;
 use App\Models\User;
@@ -14,8 +15,16 @@ use Illuminate\Validation\Rule;
 class BranchController extends Controller
 {
     /** Branches, and who works where. */
-    public function index(ShopifyClient $shopify)
+    public function index(Request $request, ShopifyClient $shopify)
     {
+        // People can be narrowed by name or email, branch ("none" = no branch yet) and role.
+        $filters = $request->validate([
+            'search' => 'nullable|string|max:255',
+            'branch' => ['nullable', Rule::in(['none', ...Branch::pluck('id')->map(fn ($id) => (string) $id)])],
+            'role' => ['nullable', Rule::in(array_keys(UserController::ROLES))],
+        ]);
+        $search = trim($filters['search'] ?? '');
+
         // null: Shopify is not set up. false: it is, but could not be reached.
         $locations = null;
         if (ShopifyClient::enabled()) {
@@ -27,9 +36,17 @@ class BranchController extends Controller
             }
         }
 
+        // Two lists on one page, so each pages on its own query key.
         return view('branches.index', [
-            'branches' => Branch::withCount('users')->orderBy('name')->get(),
-            'people' => User::with('roles')->orderBy('name')->get(),
+            'branches' => Branch::withCount('users')->orderBy('name')->paginate(10, pageName: 'branches_page')->withQueryString(),
+            'allBranches' => Branch::orderBy('name')->get(),
+            'people' => User::with('roles', 'branch')
+                ->when($search !== '', fn ($query) => $query->whereAny(['name', 'email'], 'like', "%{$search}%"))
+                ->when(($filters['branch'] ?? null) === 'none', fn ($query) => $query->whereNull('branch_id'))
+                ->when(is_numeric($filters['branch'] ?? null), fn ($query) => $query->where('branch_id', $filters['branch']))
+                ->when($filters['role'] ?? null, fn ($query, $role) => $query->role($role))
+                ->orderBy('name')->paginate(15, pageName: 'people_page')->withQueryString(),
+            'filters' => ['search' => $search] + $filters,
             'locations' => $locations,
         ]);
     }

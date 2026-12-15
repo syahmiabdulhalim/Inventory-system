@@ -17,7 +17,7 @@
             <x-product-photo :product="$product" class="h-44 w-full !bg-mist sm:w-44 {{ $product->photo ? '' : '!hidden sm:!flex' }}" />
             <div class="flex min-w-0 flex-1 flex-col items-start">
                 <x-stock-status :product="$product" />
-                <p class="mt-3 break-words text-steel">SKU {{ $product->sku }}{{ $product->barcode ? ', barcode '.$product->barcode : '' }}, RM{{ number_format($product->price, 2) }}@if ($product->cost_price !== null && auth()->user()->hasAnyRole(['admin', 'manager'])), cost RM{{ number_format($product->cost_price, 2) }}@endif</p>
+                <p class="mt-3 break-words text-steel">SKU {{ $product->sku }}{{ $product->barcode ? ', barcode '.$product->barcode : '' }}, {{ App\Support\Settings::money($product->price) }}@if ($product->cost_price !== null && auth()->user()->hasAnyRole(['admin', 'manager'])), cost {{ App\Support\Settings::money($product->cost_price) }}@endif</p>
                 @if ($product->description)
                     <p class="mt-1 max-w-prose break-words">{{ $product->description }}</p>
                 @endif
@@ -42,7 +42,7 @@
                         <fieldset @error('reason') aria-describedby="reason-error" @enderror>
                             <legend class="text-sm font-medium">Reason</legend>
                             <div class="mt-2 grid grid-cols-2 gap-2">
-                                @foreach (App\Models\Stock\StockMovement::REASONS as $value => $label)
+                                @foreach (App\Models\Stock\StockMovement::REASONS + App\Models\Stock\StockReason::where('active', true)->orderBy('name')->get()->mapWithKeys(fn ($r) => ['custom:'.$r->id => $r->name.($r->direction === 'in' ? ' (+)' : ' (−)')])->all() as $value => $label)
                                     <label class="flex items-center gap-2 rounded-lg border border-rule px-3 py-2.5 text-sm has-[:checked]:border-board has-[:checked]:bg-mist">
                                         <input type="radio" name="reason" value="{{ $value }}" required @checked(old('reason') === $value) class="border-steel text-board focus:ring-board">
                                         {{ $label }}
@@ -54,7 +54,7 @@
                             @enderror
                         </fieldset>
                         <x-product-field name="amount" label="Amount" type="number" hint="For a stock count, enter the number on the shelf." required min="0" max="1000000" :autofocus="(bool) session('scanned')" />
-                        <x-product-field name="note" label="Note" hint="Needed for damaged or lost, and when a count changes the number." maxlength="255" />
+                        <x-product-field name="note" label="Note" hint="Needed for damaged or lost, when a count changes the number, and for some of your own reasons." maxlength="255" />
                         <x-shop-button>Record change</x-shop-button>
                     </form>
                 </x-panel>
@@ -91,8 +91,9 @@
                             <div>
                                 <label for="label_size" class="text-sm font-medium">Label size</label>
                                 <select id="label_size" name="size" class="mt-1 block w-full rounded-lg border-steel bg-white text-sm focus:border-board focus:ring-board">
-                                    <option value="sheet">A4 sheet, 24 labels (63.5 × 33.9 mm)</option>
-                                    <option value="roll">Label printer roll (50 × 30 mm)</option>
+                                    @php($labelSize = App\Support\Settings::get('products.label_size'))
+                                    <option value="sheet" @selected($labelSize === 'sheet')>A4 sheet, 24 labels (63.5 × 33.9 mm)</option>
+                                    <option value="roll" @selected($labelSize === 'roll')>Label printer roll (50 × 30 mm)</option>
                                 </select>
                             </div>
                         </div>

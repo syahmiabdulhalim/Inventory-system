@@ -54,7 +54,8 @@ class UserController extends Controller
             $user->syncRoles([$validated['role']]);
         });
 
-        return redirect()->route('branches.index')->with('status', "{$user->name} updated.");
+        // Back to the same filter and page of the people list.
+        return redirect()->back(fallback: route('branches.index'))->with('status', "{$user->name} updated.");
     }
 
     private function roleRules(Request $request): array

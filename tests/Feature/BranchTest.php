@@ -148,4 +148,29 @@ class BranchTest extends TestCase
 
         $this->assertSame([4, 9], [$this->pen->stockAt($this->main)->low_stock_threshold, $this->pen->stockAt($north)->low_stock_threshold]);
     }
+
+    public function test_branches_and_people_are_paged_tables_and_people_filter_by_branch_and_role(): void
+    {
+        $north = $this->addBranch('North');
+        foreach (range(1, 11) as $n) {
+            Branch::create(['name' => sprintf('Outlet %02d', $n)]);
+        }
+        $ali = User::factory()->create(['name' => 'Ali Staff', 'branch_id' => $north->id])->assignRole('staff');
+        User::factory()->count(15)->create(['branch_id' => $this->main->id])->each->assignRole('staff');
+
+        $this->get(route('branches.index'))->assertOk()
+            ->assertSee('13 branches')->assertSee('branches_page=2', false)
+            ->assertSee('People <span class="font-normal text-steel">(17)</span>', false)->assertSee('people_page=2', false);
+        $this->get(route('branches.index', ['branches_page' => 2]))->assertSee('Outlet 11');
+
+        $this->get(route('branches.index', ['branch' => $north->id]))->assertSee($ali->email)->assertSee('(1)</span>', false);
+        $this->get(route('branches.index', ['search' => 'ali staff']))->assertSee($ali->email)->assertSee('(1)</span>', false);
+        $this->get(route('branches.index', ['role' => 'admin']))->assertSee($this->admin->email)->assertDontSee($ali->email);
+        $this->get(route('branches.index', ['branch' => 'none', 'role' => 'manager']))->assertSee('No one matches.');
+        $this->get(route('branches.index', ['branch' => 9999]))->assertSessionHasErrors('branch');
+
+        // Saving a row goes back to the same filtered list.
+        $from = route('branches.index', ['branch' => $north->id]);
+        $this->from($from)->put(route('users.update', $ali), ['role' => 'staff', 'branch_id' => $this->main->id])->assertRedirect($from);
+    }
 }

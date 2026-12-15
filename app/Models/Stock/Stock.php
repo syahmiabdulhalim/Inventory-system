@@ -10,6 +10,7 @@ use App\Models\Channels\ChannelListing;
 use App\Models\Products\Product;
 use App\Models\User;
 use App\Notifications\LowStock;
+use App\Support\Settings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
@@ -37,15 +38,18 @@ class Stock extends Model
      * The only way stock should change: updates the quantity and its history together.
      * $other is the branch on the other end of a transfer. $user is null for changes made in Shopify.
      * $channel is 'walmart' for a Walmart order, null for everything else.
+     * $custom is the shop's own reason; $reason is then ignored and taken from its direction.
      */
-    public function record(string $reason, int $amount, ?User $user, ?string $note = null, ?Branch $other = null, ?string $channel = null): StockMovement
+    public function record(string $reason, int $amount, ?User $user, ?string $note = null, ?Branch $other = null, ?string $channel = null, ?StockReason $custom = null): StockMovement
     {
-        return DB::transaction(function () use ($reason, $amount, $user, $note, $other, $channel) {
+        $reason = $custom ? 'custom_'.$custom->direction : $reason;
+
+        return DB::transaction(function () use ($reason, $amount, $user, $note, $other, $channel, $custom) {
             $stock = static::lockForUpdate()->findOrFail($this->id);
 
             $change = match ($reason) {
-                'opening', 'received', 'transfer_in' => $amount,
-                'sold', 'damaged', 'transfer_out' => -$amount,
+                'opening', 'received', 'transfer_in', 'custom_in' => $amount,
+                'sold', 'damaged', 'transfer_out', 'custom_out' => -$amount,
                 'count', 'shopify' => $amount - $stock->quantity,
             };
 
@@ -58,9 +62,11 @@ class Stock extends Model
             $before = $stock->quantity;
             $stock->update(['quantity' => $stock->quantity + $change]);
 
-            // Alert once, when stock first drops to the reorder point, not on every sale after.
-            if ($before > $stock->low_stock_threshold && $stock->quantity <= $stock->low_stock_threshold) {
-                Notification::send(User::role(['admin', 'manager'])->get(), new LowStock($stock));
+            // Alert when stock first drops to the reorder point, and again when it runs out; not on every sale.
+            $reachedReorder = $before > $stock->low_stock_threshold && $stock->quantity <= $stock->low_stock_threshold;
+            if ($reachedReorder || ($before > 0 && $stock->quantity === 0)) {
+                $staffHere = Settings::get('alerts.notify_branch_staff') ? User::role('staff')->where('branch_id', $stock->branch_id)->get() : collect();
+                Notification::send(User::role(['admin', 'manager'])->get()->merge($staffHere), new LowStock($stock));
             }
 
             // Walmart already counted its own order; sending ours back could undo a newer Walmart sale.
@@ -90,6 +96,7 @@ class Stock extends Model
                 'unit_price' => $reason === 'sold' ? $stock->product->price : null,
                 'unit_cost' => $reason === 'sold' ? $stock->product->cost_price : null,
                 'channel' => $channel,
+                'stock_reason_id' => $custom?->id,
             ]);
         });
     }

@@ -6,6 +6,7 @@ use App\Models\Branches\Branch;
 use App\Models\Products\Product;
 use App\Models\Stock\Stock;
 use App\Models\Walmart\WalmartOrderLine;
+use App\Notifications\Alert;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -51,7 +52,7 @@ class WalmartSync
     {
         $product = Product::where('sku', $line->sku)->first();
         if (! $product) {
-            return tap(false, fn () => $line->update(['problem' => "No product has the SKU {$line->sku}. Add it, or fix the SKU on Walmart."]));
+            return tap(false, fn () => $this->problem($line, "No product has the SKU {$line->sku}. Add it, or fix the SKU on Walmart."));
         }
 
         try {
@@ -59,7 +60,7 @@ class WalmartSync
         } catch (ValidationException) {
             $have = $product->stockAt($branch)->quantity;
 
-            return tap(false, fn () => $line->update(['problem' => "Walmart sold {$line->quantity} but {$branch->name} has {$have}. Record a stock count, then it is added."]));
+            return tap(false, fn () => $this->problem($line, "Walmart sold {$line->quantity} but {$branch->name} has {$have}. Record a stock count, then it is added."));
         }
 
         return tap(true, fn () => $line->update(['stock_movement_id' => $movement->id, 'problem' => null]));
@@ -80,5 +81,14 @@ class WalmartSync
         }
 
         return $stocks->filter(fn (Stock $stock) => $stock->walmart_quantity !== null && $stock->walmart_quantity !== $stock->quantity)->count();
+    }
+
+    /** Notes why a line was not counted, and alerts people the first time only (it is retried every 15 minutes). */
+    private function problem(WalmartOrderLine $line, string $problem): void
+    {
+        if ($line->problem === null) {
+            Alert::toRoles(['admin', 'manager'], 'Walmart order not counted', $problem, route('walmart.index'));
+        }
+        $line->update(['problem' => $problem]);
     }
 }

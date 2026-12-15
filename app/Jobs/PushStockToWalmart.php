@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Stock\Stock;
+use App\Notifications\Alert;
 use App\Services\Walmart\WalmartClient;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -37,6 +38,10 @@ class PushStockToWalmart implements ShouldQueue
     public function failed(\Throwable $e): void
     {
         // Shown on the Walmart page so someone can act on it.
-        Stock::whereKey($this->stockId)->update(['walmart_error' => str($e->getMessage())->limit(250)->toString()]);
+        $stock = Stock::with('product')->find($this->stockId);
+        if ($stock && $stock->walmart_error === null) {
+            Alert::toRoles(['admin', 'manager'], 'Stock not sent to Walmart', "{$stock->product->name}: {$e->getMessage()}", route('walmart.index'), 'critical');
+        }
+        $stock?->forceFill(['walmart_error' => str($e->getMessage())->limit(250)->toString()])->save();
     }
 }

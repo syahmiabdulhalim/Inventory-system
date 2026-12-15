@@ -3,14 +3,18 @@
 use App\Http\Controllers\Branches\BranchController;
 use App\Http\Controllers\Channels\ChannelController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Products\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Reports\ReportController;
+use App\Http\Controllers\Settings\SettingsController;
+use App\Http\Controllers\Settings\StockReasonController;
 use App\Http\Controllers\Shopify\ShopifyWebhookController;
 use App\Http\Controllers\Stock\StockMovementController;
 use App\Http\Controllers\Users\UserController;
 use App\Http\Controllers\Walmart\WalmartController;
 use App\Models\Channels\ChannelConnection;
+use App\Support\Settings;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Middleware\RoleMiddleware;
 
@@ -21,6 +25,11 @@ Route::get('/', function () {
 Route::get('/dashboard', DashboardController::class)->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/unread', [NotificationController::class, 'unread'])->name('notifications.unread');
+    Route::get('/notifications/{id}', [NotificationController::class, 'open'])->whereUuid('id')->name('notifications.open');
+    Route::post('/notifications/read', [NotificationController::class, 'readAll'])->name('notifications.read');
+
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
@@ -57,6 +66,12 @@ Route::middleware('auth')->group(function () {
         Route::put('/channels/{connection}', [ChannelController::class, 'update'])->name('channels.update');
         Route::delete('/channels/{connection}', [ChannelController::class, 'destroy'])->name('channels.destroy');
         Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
+        Route::whereIn('module', array_keys(Settings::MODULES))->group(function () {
+            Route::get('/settings/{module?}', [SettingsController::class, 'show'])->name('settings.show');
+            Route::put('/settings/{module}', [SettingsController::class, 'update'])->name('settings.update');
+        });
+        Route::post('/settings/stock/reasons', [StockReasonController::class, 'store'])->name('stock-reasons.store');
+        Route::put('/settings/stock/reasons/{stockReason}', [StockReasonController::class, 'update'])->name('stock-reasons.update');
         Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
