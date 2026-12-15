@@ -38,11 +38,13 @@
     <p class="muted">{{ $branchLabel }}, {{ $range }}</p>
 
     <table class="tiles">
-        <tr>
-            @foreach ([['Units sold', $num($totals['sold'])], ['Sales value', 'RM'.number_format($totals['sales'], 2)], ['Received', $num($totals['received'])], ['Damaged or lost', $num($totals['damaged'])]] as [$label, $value])
-                <td><div class="muted">{{ $label }}</div><div class="value">{{ $value }}</div></td>
-            @endforeach
-        </tr>
+        @foreach (collect([['Units sold', $num($totals['sold'])], ['Sales value', 'RM'.number_format($totals['sales'], 2)], ['Received', $num($totals['received'])], ['Damaged or lost', $num($totals['damaged'])], ...($showCost ? [['Profit', 'RM'.number_format($totals['profit'], 2)], ['Stock value now', 'RM'.number_format($stockValue, 2)]] : [])])->chunk(4) as $row)
+            <tr>
+                @foreach ($row as [$label, $value])
+                    <td><div class="muted">{{ $label }}</div><div class="value">{{ $value }}</div></td>
+                @endforeach
+            </tr>
+        @endforeach
     </table>
 
     <h2>Units sold by {{ ['day' => 'hour', 'week' => 'day', 'month' => 'day', 'year' => 'month'][$period] }}</h2>

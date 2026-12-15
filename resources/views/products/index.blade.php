@@ -14,10 +14,12 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="list-heading" class="font-semibold">{{ $products->count() }} {{ Str::plural('product', $products->count()) }}{{ $reorderOnly ? ' to reorder' : '' }}</h2>
             <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-                <form action="{{ route('products.index') }}" method="GET" role="search" class="relative w-full sm:w-64">
+                <form action="{{ route('products.index') }}" method="GET" role="search" class="relative w-full sm:w-72" data-scan-form>
                     @if ($reorderOnly)<input type="hidden" name="reorder" value="1">@endif
                     <button type="submit" aria-label="Search" class="absolute inset-y-0 left-0 px-3 text-steel hover:text-ink"><x-icon name="search" class="!h-4 !w-4" /></button>
-                    <input type="search" name="search" value="{{ $search }}" maxlength="255" aria-label="Search by name or SKU" placeholder="Search by name or SKU" class="w-full rounded-lg border-steel py-2 pl-9 text-sm placeholder:text-steel focus:border-board focus:ring-board">
+                    {{-- Focused on load so a scanner can be used straight away. --}}
+                    <input type="search" name="search" value="{{ $search }}" maxlength="255" autofocus autocomplete="off" aria-label="Search or scan a barcode" placeholder="Search or scan a barcode" class="w-full rounded-lg border-steel py-2 pl-9 pr-11 text-sm placeholder:text-steel focus:border-board focus:ring-board">
+                    <button type="button" hidden data-scan-camera aria-label="Scan with camera" class="absolute inset-y-0 right-0 px-3 text-steel hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-board"><x-icon name="camera" class="!h-4 !w-4" /></button>
                 </form>
                 <div class="flex rounded-lg bg-mist p-1 text-sm font-medium">
                     @foreach ([['All', false], ['To reorder', true]] as [$label, $value])
@@ -35,7 +37,11 @@
                 @endforeach
             </ul>
         @elseif ($narrowed)
-            <p class="mt-6">No products match. <a href="{{ route('products.index') }}" class="font-medium text-board underline underline-offset-4 hover:text-ink">Show all products</a></p>
+            <p class="mt-6">No products match. <a href="{{ route('products.index') }}" class="font-medium text-board underline underline-offset-4 hover:text-ink">Show all products</a>
+                @if ($canEdit && preg_match('/^[A-Za-z0-9-]{4,64}$/', $search))
+                    or <a href="{{ route('products.create', ['barcode' => $search]) }}" class="font-medium text-board underline underline-offset-4 hover:text-ink">add a product with barcode {{ $search }}</a>
+                @endif
+            </p>
         @else
             <p class="mt-6">{{ $canEdit ? 'No products yet. Add your first one to start tracking stock.' : 'No products yet. They will show here once a manager adds them.' }}</p>
         @endif

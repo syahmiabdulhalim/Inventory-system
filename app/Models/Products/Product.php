@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\DB;
 class Product extends Model
 {
     use SoftDeletes;
-    protected $fillable = ['name', 'description', 'sku', 'price', 'photo'];
+
+    protected $fillable = ['name', 'description', 'sku', 'barcode', 'price', 'cost_price', 'photo'];
 
     protected static function booted(): void
     {

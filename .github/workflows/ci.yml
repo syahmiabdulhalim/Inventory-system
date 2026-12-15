@@ -66,6 +66,7 @@ jobs:
             composer install --no-dev --optimize-autoloader --no-interaction
             npm ci
             npm run build
+            php artisan db:backup
             php artisan migrate --force
             php artisan optimize
             php artisan queue:restart

@@ -7,7 +7,11 @@
     @endempty
     <x-product-field name="low_stock_threshold" label="Reorder point" type="number" :value="$product->low_stock_threshold ?? null" :hint="isset($product) ? 'For '.$branch->name.' only. Stock at or below this number is marked for reorder.' : 'Starts the same at every branch. Change it for one branch by editing the product there.'" required min="0" max="1000000" />
 </div>
-<x-product-field name="price" label="Price (RM)" type="number" :value="$product->price ?? null" required min="0" max="999999.99" step="0.01" />
+<x-product-field name="barcode" label="Barcode (optional)" :value="$product->barcode ?? request('barcode')" hint="The number under the bars. Leave empty if you scan the SKU instead." maxlength="64" pattern="[A-Za-z0-9\-]+" inputmode="numeric" autocomplete="off" />
+<div class="grid gap-5 sm:grid-cols-2">
+    <x-product-field name="price" label="Price (RM)" type="number" :value="$product->price ?? null" hint="What customers pay." required min="0" max="999999.99" step="0.01" />
+    <x-product-field name="cost_price" label="Cost (RM, optional)" type="number" :value="$product->cost_price ?? null" hint="What you pay for one. Used for profit; staff don't see it." min="0" max="999999.99" step="0.01" />
+</div>
 <div class="flex items-start gap-4">
     @isset($product->photo)
         <x-product-photo :product="$product" class="h-20 w-20" />

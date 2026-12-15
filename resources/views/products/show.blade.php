@@ -17,7 +17,7 @@
             <x-product-photo :product="$product" class="h-44 w-full !bg-mist sm:w-44 {{ $product->photo ? '' : '!hidden sm:!flex' }}" />
             <div class="flex min-w-0 flex-1 flex-col items-start">
                 <x-stock-status :product="$product" />
-                <p class="mt-3 break-words text-steel">SKU {{ $product->sku }}, RM{{ number_format($product->price, 2) }}</p>
+                <p class="mt-3 break-words text-steel">SKU {{ $product->sku }}{{ $product->barcode ? ', barcode '.$product->barcode : '' }}, RM{{ number_format($product->price, 2) }}@if ($product->cost_price !== null && auth()->user()->hasAnyRole(['admin', 'manager'])), cost RM{{ number_format($product->cost_price, 2) }}@endif</p>
                 @if ($product->description)
                     <p class="mt-1 max-w-prose break-words">{{ $product->description }}</p>
                 @endif
@@ -53,7 +53,7 @@
                                 <p id="reason-error" class="mt-2 text-sm font-medium text-reorder">{{ $message }}</p>
                             @enderror
                         </fieldset>
-                        <x-product-field name="amount" label="Amount" type="number" hint="For a stock count, enter the number on the shelf." required min="0" max="1000000" />
+                        <x-product-field name="amount" label="Amount" type="number" hint="For a stock count, enter the number on the shelf." required min="0" max="1000000" :autofocus="(bool) session('scanned')" />
                         <x-product-field name="note" label="Note" hint="Needed for damaged or lost, and when a count changes the number." maxlength="255" />
                         <x-shop-button>Record change</x-shop-button>
                     </form>

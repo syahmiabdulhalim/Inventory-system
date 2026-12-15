@@ -6,6 +6,8 @@ use App\Services\Walmart\WalmartClient;
 use App\Services\Walmart\WalmartSync;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -31,3 +33,39 @@ Artisan::command('walmart:sync', function (WalmartSync $sync) {
 })->purpose('Bring in Walmart orders and compare stock with Walmart');
 
 Schedule::command('walmart:sync')->everyFifteenMinutes()->withoutOverlapping();
+
+Artisan::command('db:backup {--keep=30 : Days of backups to keep}', function () {
+    $connection = config('database.default');
+    if (config("database.connections.{$connection}.driver") !== 'sqlite') {
+        return $this->error('db:backup only knows SQLite. Use your database host\'s backups.');
+    }
+
+    $dir = storage_path('app/private/backups');
+    File::ensureDirectoryExists($dir, 0700);
+    $copy = $dir.'/smartbox-'.now(config('app.shop_timezone'))->format('Y-m-d-His').'.sqlite';
+
+    // VACUUM INTO makes a consistent copy even while people are recording stock.
+    DB::statement('VACUUM INTO ?', [$copy]);
+    $check = (new PDO('sqlite:'.$copy))->query('PRAGMA integrity_check')->fetchColumn();
+    if ($check !== 'ok') {
+        File::delete($copy);
+
+        return $this->error("The copy failed its check ({$check}). Nothing was kept.");
+    }
+
+    $in = fopen($copy, 'rb');
+    $out = gzopen($copy.'.gz', 'wb9');
+    stream_copy_to_stream($in, $out);
+    fclose($in);
+    gzclose($out);
+    File::delete($copy);
+    chmod($copy.'.gz', 0600);
+
+    $old = collect(File::glob($dir.'/smartbox-*.sqlite.gz'))
+        ->filter(fn ($file) => File::lastModified($file) < now()->subDays((int) $this->option('keep'))->getTimestamp());
+    File::delete($old->all());
+
+    $this->info('Saved '.$copy.'.gz ('.number_format(filesize($copy.'.gz') / 1024).' KB). Removed '.$old->count().' old backups.');
+})->purpose('Copy the database to storage/app/private/backups');
+
+Schedule::command('db:backup')->dailyAt('03:00')->timezone(config('app.shop_timezone'));

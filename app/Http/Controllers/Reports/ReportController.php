@@ -10,6 +10,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class ReportController extends Controller
@@ -40,10 +41,12 @@ class ReportController extends Controller
             fputcsv($out, ['Branch', $report['branchLabel']]);
             fputcsv($out, ['Period', $report['start']->format('j M Y').' to '.$report['end']->format('j M Y')]);
             fputcsv($out, []);
-            fputcsv($out, ['Product', 'SKU', 'Sold', 'Sales value (RM)', 'Received', 'Damaged or lost', 'Sent to branches', 'Received from branches', 'Stock counts', 'Changed in Shopify', 'Net change', 'Stock now']);
+            $cost = $report['showCost'];
+            fputcsv($out, ['Product', 'SKU', 'Sold', 'Sales value (RM)', ...($cost ? ['Profit (RM)'] : []), 'Received', 'Damaged or lost', 'Sent to branches', 'Received from branches', 'Stock counts', 'Changed in Shopify', 'Net change', 'Stock now']);
             foreach ($report['products'] as $row) {
                 fputcsv($out, array_map(fn ($cell) => $this->safeCell($cell), [
                     $row['product']->name, $row['product']->sku, $row['sold'], number_format($row['sales'], 2, '.', ''),
+                    ...($cost ? [$row['sold'] > $row['no_cost'] ? number_format($row['profit'], 2, '.', '') : ''] : []),
                     $row['received'], $row['damaged'], $row['sent'], $row['transferred_in'], $row['counts'], $row['shopify'], $row['net'], $row['stock_now'],
                 ]));
             }
@@ -73,6 +76,10 @@ class ReportController extends Controller
             ->whereBetween('created_at', [$start->copy()->utc(), $end->copy()->utc()])
             ->with('product')->get();
 
+        // Stock value at today's cost; products without a cost are left out.
+        $stockValue = (float) Stock::whereIn('stocks.branch_id', $ids)->join('products', 'products.id', '=', 'stocks.product_id')
+            ->whereNull('products.deleted_at')->whereNotNull('products.cost_price')->sum(DB::raw('stocks.quantity * products.cost_price'));
+
         $stockNow = Stock::whereIn('branch_id', $ids)->selectRaw('product_id, sum(quantity) as quantity')
             ->groupBy('product_id')->pluck('quantity', 'product_id');
 
@@ -91,6 +98,8 @@ class ReportController extends Controller
             'branchLabel' => $branches->count() > 1 ? 'All branches' : $branches->first()->name,
             'branchOptions' => $request->user()->hasAnyRole(['admin', 'manager']) ? Branch::orderBy('name')->get() : null,
             'totals' => $this->totals($movements),
+            'showCost' => $request->user()->hasAnyRole(['admin', 'manager']),
+            'stockValue' => $stockValue,
             'trend' => $this->trend($movements, $period, $start, $tz),
             'products' => $products,
             'byBranch' => $branches->count() > 1
@@ -121,6 +130,9 @@ class ReportController extends Controller
         return [
             'sold' => -$sum(['sold']),
             'sales' => (float) $movements->where('reason', 'sold')->sum(fn ($m) => -$m->change * $m->unit_price),
+            // Only sales with a known cost count toward profit; the rest are counted so the report can say so.
+            'profit' => (float) $movements->where('reason', 'sold')->whereNotNull('unit_cost')->sum(fn ($m) => -$m->change * ($m->unit_price - $m->unit_cost)),
+            'no_cost' => -(int) $movements->where('reason', 'sold')->whereNull('unit_cost')->sum('change'),
             'received' => $sum(['received', 'opening']),
             'damaged' => -$sum(['damaged']),
             'sent' => -$sum(['transfer_out']),

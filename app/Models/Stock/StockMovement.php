@@ -18,9 +18,9 @@ class StockMovement extends Model
         'count' => 'Stock count',
     ];
 
-    protected $fillable = ['product_id', 'branch_id', 'transfer_branch_id', 'user_id', 'reason', 'change', 'quantity_after', 'note', 'unit_price', 'channel'];
+    protected $fillable = ['product_id', 'branch_id', 'transfer_branch_id', 'user_id', 'reason', 'change', 'quantity_after', 'note', 'unit_price', 'unit_cost', 'channel'];
 
-    protected $casts = ['unit_price' => 'decimal:2'];
+    protected $casts = ['unit_price' => 'decimal:2', 'unit_cost' => 'decimal:2'];
 
     public function product(): BelongsTo
     {

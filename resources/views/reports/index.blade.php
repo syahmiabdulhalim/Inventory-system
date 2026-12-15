@@ -65,6 +65,10 @@
                 ['Sales value', 'RM'.number_format($totals['sales'], 2), 'At the price when sold'],
                 ['Received', $num($totals['received']), 'Deliveries and opening stock'],
                 ['Damaged or lost', $num($totals['damaged']), 'Taken off the shelf'],
+                ...($showCost ? [
+                    ['Profit', 'RM'.number_format($totals['profit'], 2), $totals['no_cost'] ? $num($totals['no_cost']).' sold without a cost price are left out' : 'Sales value minus cost when sold'],
+                    ['Stock value now', 'RM'.number_format($stockValue, 2), 'Stock on hand at cost price'],
+                ] : []),
             ] as [$label, $value, $note])
                 <div class="border-l-2 border-rule pl-3">
                     <dt class="text-sm text-steel">{{ $label }}</dt>

@@ -81,6 +81,7 @@ class Stock extends Model
                 'quantity_after' => $stock->quantity,
                 'note' => $note,
                 'unit_price' => $reason === 'sold' ? $stock->product->price : null,
+                'unit_cost' => $reason === 'sold' ? $stock->product->cost_price : null,
                 'channel' => $channel,
             ]);
         });

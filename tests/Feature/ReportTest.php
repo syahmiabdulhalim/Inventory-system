@@ -108,7 +108,7 @@ class ReportTest extends TestCase
         $this->assertStringContainsString('stock-report-main-branch-2026-12-01-month.csv', $response->headers->get('Content-Disposition'));
         $csv = $response->streamedContent();
         $this->assertStringContainsString('Period,"1 Dec 2026 to 31 Dec 2026"', $csv);
-        $this->assertStringContainsString("\"'=HYPERLINK(\"\"http://evil\"\")\",PEN-1,5,12.50,0,1,10,0,0,0,-16,77", $csv);
+        $this->assertStringContainsString("\"'=HYPERLINK(\"\"http://evil\"\")\",PEN-1,5,12.50,,0,1,10,0,0,0,-16,77", $csv);
     }
 
     public function test_pdf_is_a_real_pdf_for_the_chosen_branch(): void

@@ -20,8 +20,17 @@ class ProductController extends Controller
         $search = trim($request->input('search') ?? '');
         $reorderOnly = $request->boolean('reorder');
 
+        // A scanner types the whole code and presses Enter: an exact match opens the product.
+        if ($search !== '') {
+            $code = strtolower($search);
+            $match = Product::whereRaw('lower(barcode) = ?', [$code])->first() ?? Product::whereRaw('lower(sku) = ?', [$code])->first();
+            if ($match) {
+                return redirect()->route('products.show', $match)->with('scanned', true);
+            }
+        }
+
         $products = Product::atBranch(Branch::currentOrFail())->with('latestMovement.user', 'latestMovement.transferBranch')
-            ->when($search !== '', fn ($query) => $query->whereAny(['name', 'sku'], 'like', "%{$search}%"))
+            ->when($search !== '', fn ($query) => $query->whereAny(['name', 'sku', 'barcode'], 'like', "%{$search}%"))
             ->when($reorderOnly, fn ($query) => $query->whereColumn('stocks.quantity', '<=', 'stocks.low_stock_threshold'))
             ->orderByRaw('stocks.quantity <= stocks.low_stock_threshold desc')->orderBy('name')->get();
 
@@ -119,7 +128,25 @@ class ProductController extends Controller
         'sku.regex' => 'Use letters, numbers, dots, dashes or underscores only, with no spaces.',
         'price.decimal' => 'Use at most 2 decimal places, like 12.50.',
         'price.max' => 'The price can be at most RM999,999.99. Check for an extra digit.',
+        'cost_price.decimal' => 'Use at most 2 decimal places, like 8.40.',
+        'cost_price.max' => 'The cost can be at most RM999,999.99. Check for an extra digit.',
+        'barcode.regex' => 'Use letters, numbers or dashes only, with no spaces.',
     ];
+
+    /** EAN-8, UPC-A, EAN-13 and GTIN-14 end in a check digit; a wrong one means a typo. */
+    public static function validCheckDigit(string $code): bool
+    {
+        if (! preg_match('/^(\d{8}|\d{12,14})$/', $code)) {
+            return true; // not a retail barcode, so nothing to check
+        }
+        $digits = array_reverse(str_split(substr($code, 0, -1)));
+        $sum = 0;
+        foreach ($digits as $i => $digit) {
+            $sum += (int) $digit * ($i % 2 === 0 ? 3 : 1);
+        }
+
+        return (10 - $sum % 10) % 10 === (int) substr($code, -1);
+    }
 
     /** Limits match the database columns, so a typo is refused instead of saved wrong. */
     private function rules(?Product $product = null): array
@@ -137,6 +164,17 @@ class ProductController extends Controller
             }],
             'low_stock_threshold' => 'required|integer|min:0|max:1000000',
             'price' => 'required|numeric|decimal:0,2|min:0|max:999999.99',
+            'cost_price' => 'nullable|numeric|decimal:0,2|min:0|max:999999.99',
+            'barcode' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9-]+$/', function ($attribute, $value, $fail) use ($product) {
+                if (! self::validCheckDigit($value)) {
+                    return $fail('This barcode\'s last digit does not match the others. Check for a typo, or scan it instead.');
+                }
+                $taken = Product::withTrashed()->whereRaw('lower(barcode) = ?', [strtolower($value)])
+                    ->when($product, fn ($query) => $query->whereKeyNot($product->id))->first();
+                if ($taken) {
+                    $fail("This barcode is already used by {$taken->name}".($taken->trashed() ? ' (deleted)' : '').'.');
+                }
+            }],
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ];
     }
