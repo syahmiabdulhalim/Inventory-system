@@ -48,4 +48,22 @@
     </form>
 
     <p class="mt-5 border-t border-rule pt-4 text-sm text-steel">Need an account? Ask your admin to add you.</p>
+
+    {{-- Seeded accounts (DatabaseSeeder, DemoSeeder) share the factory password; never show them outside local. --}}
+    @env('local')
+        <div class="mt-4 border-t border-rule pt-4" x-data>
+            <p class="text-sm font-semibold">Demo accounts</p>
+            <p class="text-xs text-steel">Tap one to fill in the form.</p>
+            <div class="mt-2 grid gap-2">
+                @foreach (['test@example.com' => 'Admin', 'aina@example.com' => 'Manager', 'farid@example.com' => 'Staff', 'mei@example.com' => 'Staff'] as $demoEmail => $demoRole)
+                    <button type="button"
+                            class="flex justify-between rounded border border-rule px-3 py-2 text-left text-sm hover:border-board focus-visible:outline focus-visible:outline-2 focus-visible:outline-board"
+                            @click="document.getElementById('email').value = '{{ $demoEmail }}'; document.getElementById('password').value = 'password'; document.getElementById('password').focus()">
+                        <span>{{ $demoEmail }}</span>
+                        <span class="text-steel">{{ $demoRole }}</span>
+                    </button>
+                @endforeach
+            </div>
+        </div>
+    @endenv
 </x-guest-layout>

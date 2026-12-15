@@ -17,6 +17,14 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_demo_accounts_show_only_in_local(): void
+    {
+        $this->get('/login')->assertDontSee('Demo accounts');
+
+        $this->app['env'] = 'local';
+        $this->get('/login')->assertSee('Demo accounts')->assertSee('aina@example.com');
+    }
+
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
         $user = User::factory()->create();
