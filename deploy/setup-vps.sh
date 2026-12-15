@@ -73,6 +73,8 @@ if [ ! -f "$APP_PATH/.env" ]; then
         -e 's|^APP_ENV=.*|APP_ENV=production|' \
         -e 's|^APP_DEBUG=.*|APP_DEBUG=false|' \
         -e 's|^APP_URL=.*|APP_URL=$url|' .env"
+    # Over HTTPS, the login cookie must never travel over plain HTTP.
+    [ -n "$CERTBOT_EMAIL" ] && as_deploy "echo SESSION_SECURE_COOKIE=true >> .env"
     as_deploy "php artisan key:generate --force"
 fi
 as_deploy "touch database/database.sqlite"
