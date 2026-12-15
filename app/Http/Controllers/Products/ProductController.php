@@ -8,6 +8,7 @@ use App\Models\Products\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
@@ -122,6 +123,23 @@ class ProductController extends Controller
         $product->delete();
 
         return redirect()->route('products.index');
+    }
+
+    /** A printable page of barcode labels; the browser does the printing. */
+    public function labels(Request $request, Product $product)
+    {
+        $validated = $request->validate([
+            'copies' => 'required|integer|min:1|max:500',
+            'size' => ['required', Rule::in(['sheet', 'roll'])],
+        ], ['copies.max' => 'Print at most 500 labels at a time.']);
+
+        // Products without their own barcode get their SKU printed as one, which the scanner search also finds.
+        return view('products.labels', [
+            'product' => $product,
+            'code' => $product->barcode ?? $product->sku,
+            'copies' => (int) $validated['copies'],
+            'size' => $validated['size'],
+        ]);
     }
 
     private const MESSAGES = [

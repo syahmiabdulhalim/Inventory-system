@@ -82,6 +82,24 @@
                         </form>
                     </x-panel>
                 @endif
+
+                <x-panel aria-labelledby="labels-heading">
+                    <h2 id="labels-heading" class="font-semibold">Print barcode labels</h2>
+                    <form action="{{ route('products.labels', $product) }}" method="GET" target="_blank" class="mt-3 space-y-4">
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <x-product-field name="copies" id="label_copies" label="How many" type="number" :value="1" required min="1" max="500" />
+                            <div>
+                                <label for="label_size" class="text-sm font-medium">Label size</label>
+                                <select id="label_size" name="size" class="mt-1 block w-full rounded-lg border-steel bg-white text-sm focus:border-board focus:ring-board">
+                                    <option value="sheet">A4 sheet, 24 labels (63.5 × 33.9 mm)</option>
+                                    <option value="roll">Label printer roll (50 × 30 mm)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <p class="text-sm text-steel">Prints {{ $product->barcode ? 'the barcode '.$product->barcode : 'the SKU '.$product->sku.' as a barcode' }}, the name and the price. Opens in a new tab.</p>
+                        <x-shop-button>Open labels</x-shop-button>
+                    </form>
+                </x-panel>
             </div>
         @endhasanyrole
 

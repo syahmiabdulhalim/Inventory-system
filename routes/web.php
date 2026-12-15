@@ -40,6 +40,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('products', ProductController::class)
         ->middlewareFor(['create', 'store', 'edit', 'update'], RoleMiddleware::using('admin|manager'))
         ->middlewareFor('destroy', RoleMiddleware::using('admin'));
+    Route::get('/products/{product}/labels', [ProductController::class, 'labels'])->name('products.labels');
     Route::post('/products/{product}/movements', [StockMovementController::class, 'store'])
         ->middleware(RoleMiddleware::using('admin|manager|staff'))
         ->name('products.movements.store');
