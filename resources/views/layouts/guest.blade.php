@@ -21,7 +21,7 @@
     <body class="min-h-screen bg-mist font-shop text-ink antialiased">
         <main class="flex min-h-screen flex-col items-center px-4 pt-10 sm:justify-center sm:pt-0">
             <a href="/" class="flex items-center gap-3 rounded-lg font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-board">
-                <x-logo class="h-11 w-11" />
+                <x-logo class="h-11 w-11" animate />
                 <span class="text-lg leading-tight">SmartBox<span class="block text-xs font-medium uppercase tracking-wider text-steel">Inventory System</span></span>
             </a>
 
