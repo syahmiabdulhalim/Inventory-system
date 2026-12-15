@@ -1,0 +1,1 @@
+<x-error-page :code="$exception->getStatusCode()" icon="broken" title="Something broke on our side" text="It's not something you did. Try again in a moment; if it keeps happening, tell your admin." :actions="['reload', 'home']" />

@@ -1,0 +1,1 @@
+<x-error-page code="419" icon="clock" title="This page waited too long" text="For your safety, a form left open for a long time stops working. Nothing was saved. Go back, reload the page and send it again." :actions="['back', 'login']" />

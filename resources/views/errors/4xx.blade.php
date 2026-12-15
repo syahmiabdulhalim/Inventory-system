@@ -1,0 +1,1 @@
+<x-error-page :code="$exception->getStatusCode()" title="That didn't work" text="The page couldn't do what was asked. Go back and try again." :message="$exception->getStatusCode() === 409 ? $exception->getMessage() : null" />

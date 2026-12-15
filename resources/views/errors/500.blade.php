@@ -1,0 +1,1 @@
+<x-error-page code="500" icon="broken" title="Something broke on our side" text="It's not something you did. The problem has been noted. Try again in a moment; if it keeps happening, tell your admin what you were doing." :actions="['reload', 'home']" />

@@ -1,0 +1,1 @@
+<x-error-page code="404" icon="search" title="We can't find that page" text="The link may be old or typed wrong, or what it showed was deleted. Check the address, or start again from the dashboard." />

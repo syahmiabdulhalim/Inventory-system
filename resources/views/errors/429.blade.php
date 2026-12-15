@@ -1,0 +1,1 @@
+<x-error-page code="429" icon="wait" title="Too many tries" text="That was tried a lot in a short time, so we're pausing it to keep your account safe. Wait a minute, then try again." :actions="['reload', 'home']" />

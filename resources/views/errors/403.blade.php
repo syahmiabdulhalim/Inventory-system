@@ -1,0 +1,1 @@
+<x-error-page code="403" icon="lock" title="This isn't open to you" text="Your user type can't open this page or do this. If you need it for your work, ask your admin to tick it for you." :message="$exception->getMessage() !== 'This action is unauthorized.' ? $exception->getMessage() : null" />
