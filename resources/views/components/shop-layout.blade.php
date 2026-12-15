@@ -7,6 +7,12 @@
         + ['profile.edit' => ['Profile', 'user']];
     $branch = App\Models\Branches\Branch::current();
     $canSwitch = $user->hasAnyRole(['admin', 'manager']);
+    // Breeze's profile pages flash codes, not sentences.
+    $status = [
+        'profile-updated' => 'Profile saved.',
+        'password-updated' => 'Password saved.',
+        'verification-link-sent' => 'A new verification link has been sent to your email address.',
+    ][session('status')] ?? session('status');
     $item = 'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-board';
 @endphp
 
@@ -15,7 +21,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $title }} | Inventory System</title>
+    <title>{{ $title }} | SmartBox</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=geist:400,500,600,700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -24,8 +31,8 @@
     <a href="#content" class="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:rounded-lg focus:bg-white focus:p-3">Skip to content</a>
     <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-rule px-4 py-3 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:border-b-0 lg:p-4">
         <a href="{{ route('dashboard') }}" class="flex items-center gap-3 rounded-lg font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-board lg:mb-4 lg:px-1">
-            <span class="rounded-lg bg-board p-1.5 text-white"><x-icon name="box" /></span>
-            Inventory System
+            <x-logo />
+            <span class="leading-tight">SmartBox<span class="block text-xs font-medium uppercase tracking-wider text-steel">Inventory System</span></span>
         </a>
         <nav aria-label="Main" class="order-last flex w-full gap-1 lg:order-none lg:flex-col">
             @foreach ($links as $route => [$label, $icon])
@@ -69,8 +76,8 @@
                 <div class="flex flex-wrap items-center gap-3">{{ $actions }}</div>
             @endif
         </div>
-        @if (session('status'))
-            <p role="status" class="rounded-2xl border border-board bg-white px-5 py-3 font-medium text-board">{{ session('status') }}</p>
+        @if ($status)
+            <p role="status" class="rounded-2xl border border-board bg-white px-5 py-3 font-medium text-board">{{ $status }}</p>
         @endif
         {{ $slot }}
     </main>

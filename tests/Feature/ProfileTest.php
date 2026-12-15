@@ -21,6 +21,21 @@ class ProfileTest extends TestCase
         $response->assertOk();
     }
 
+    public function test_profile_page_uses_the_shop_layout_and_keeps_form_errors_apart(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->get('/profile')->assertSee('Profile | SmartBox')->assertSee('Save password');
+
+        $this->actingAs($user)->from('/profile')->followingRedirects()
+            ->put('/password', ['current_password' => 'wrong', 'password' => 'new-password', 'password_confirmation' => 'new-password'])
+            ->assertSee('id="update_password_current_password-error"', false)
+            ->assertDontSee('id="delete_password-error"', false);
+
+        $this->actingAs($user)->from('/profile')->followingRedirects()
+            ->patch('/profile', ['name' => 'Aina', 'email' => $user->email])
+            ->assertSee('Profile saved.')->assertDontSee('profile-updated');
+    }
+
     public function test_profile_information_can_be_updated(): void
     {
         $user = User::factory()->create();
